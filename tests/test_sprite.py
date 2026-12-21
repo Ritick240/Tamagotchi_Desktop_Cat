@@ -1,0 +1,107 @@
+import json
+
+import pytest
+from PySide6.QtGui import QImage
+
+from byte_pet.sprite import SpriteSheet, frame_index, sprite_dir
+
+EXPECTED_ANIMS = {"idle", "walk", "waiting", "thinking", "celebrate", "tired", "sleep", "eat",
+                  "fall", "drag", "typing", "sad", "context_full", "reading", "coffee", "music",
+                  "watching", "curious", "startled", "bored", "dance", "ghost", "greet",
+                  "friend_walk", "friend_wave", "look", "scratch"}
+
+
+CHARACTERS = ["byte", "miso"]
+
+
+@pytest.mark.parametrize("character", CHARACTERS)
+@pytest.mark.parametrize("fps", [30, 60])
+def test_sheet_loads_all_animations(qapp, character, fps):
+    sheet = SpriteSheet(sprite_dir(character, fps))
+    meta = json.loads((sprite_dir(character, fps) / "sheet.json").read_text())
+    assert meta["character"] == character
+    assert sheet.fps == fps
+    assert set(sheet.animations) == EXPECTED_ANIMS
+    for name, anim in sheet.animations.items():
+        assert anim.n_frames == meta["animations"][name]["frames"]
+        assert len(anim.images) == anim.n_frames
+        assert anim.frames[0].width() == 64 and anim.frames[0].height() == 74
+    assert sheet.ground_y == 66
+    assert not sheet["eat"].loop and sheet["walk"].loop
+
+
+@pytest.mark.parametrize("scale,dpr,expected_px,expected_logical", [
+    (1.0, 1.0, (64, 74), (64, 74)),
+    (2.0, 1.0, (128, 148), (128, 148)),
+    (1.5, 1.0, (96, 111), (96, 111)),
+    (1.0, 1.5, (96, 111), (64, 74)),
+])
+def test_scaling_respects_scale_and_dpr(qapp, scale, dpr, expected_px, expected_logical):
+    sheet = SpriteSheet(sprite_dir("byte", 30), scale=scale, dpr=dpr)
+    pm = sheet["idle"].frames[0]
+    assert (pm.width(), pm.height()) == expected_px
+    assert pm.devicePixelRatio() == pytest.approx(dpr)
+    assert sheet.logical_size == expected_logical
+
+
+def test_mirrored_walk_is_horizontal_flip(qapp):
+    sheet = SpriteSheet(sprite_dir("byte", 30))
+    walk = sheet["walk"]
+    src = walk.images[0]
+    flipped = walk.pixmap(0, mirrored=True).toImage()
+    w = src.width()
+    for y in range(0, src.height(), 3):
+        for x in range(0, w, 3):
+            assert flipped.pixel(x, y) == src.pixel(w - 1 - x, y)
+    # cached: same object on second request
+    assert walk.pixmap(0, True) is walk.pixmap(0, True)
+
+
+def test_alpha_hit_test(qapp):
+    sheet = SpriteSheet(sprite_dir("byte", 30))
+    idle = sheet["idle"]
+    assert idle.alpha_at(0, 0, 0) == 0          # top-left corner is empty
+    assert idle.alpha_at(0, 32, 45) == 255      # body centre is solid
+    assert idle.alpha_at(0, -1, 5) == 0         # out of bounds
+
+
+def test_frame_index_loop_and_oneshot():
+    assert frame_index(30, 1000, True, 0) == (0, False)
+    assert frame_index(30, 1000, True, 999) == (29, False)
+    assert frame_index(30, 1000, True, 1000) == (0, False)
+    assert frame_index(30, 1000, True, 2500) == (15, False)
+    assert frame_index(60, 2000, False, 1999) == (59, False)
+    assert frame_index(60, 2000, False, 5000) == (59, True)
+    assert frame_index(10, 1000, True, -5) == (0, False)
+    with pytest.raises(ValueError):
+        frame_index(0, 1000, True, 0)
+
+
+@pytest.mark.parametrize("character", CHARACTERS)
+@pytest.mark.parametrize("fps", [30, 60])
+def test_look_is_directional(qapp, character, fps):
+    sheet = SpriteSheet(sprite_dir(character, fps))
+    look = sheet["look"]
+    assert look.directional and look.n_frames == 9
+    assert look.order == ("center", "e", "ne", "n", "nw", "w", "sw", "s", "se")
+    assert not sheet["idle"].directional
+    assert not sheet["startled"].loop and not sheet["eat"].loop
+
+
+@pytest.mark.parametrize("character", CHARACTERS)
+@pytest.mark.parametrize("fps", [30, 60])
+def test_scratch_and_its_marks_overlay(qapp, character, fps):
+    sheet = SpriteSheet(sprite_dir(character, fps), scale=2.0)
+    scratch = sheet["scratch"]
+    assert not scratch.loop and scratch.duration_ms == 2600
+    marks = sheet.overlays["scratch_marks"]
+    assert (marks.width(), marks.height()) == (128, 148)
+    # seamless hand-off: wherever the marks overlay has a pixel, the last scratch frame is
+    # already drawn there at least as solidly (the marks themselves, or the pet over them)
+    last = scratch.images[-1]
+    src = QImage(str(sprite_dir(character, fps) / "scratch_marks.png"))
+    marked = [(x, y) for y in range(src.height()) for x in range(src.width())
+              if src.pixelColor(x, y).alpha() > 0]
+    assert len(marked) > 100
+    covered = sum(last.pixelColor(x, y).alpha() >= src.pixelColor(x, y).alpha() for x, y in marked)
+    assert covered == len(marked)

@@ -1,0 +1,227 @@
+"""Pet chat: short messages between two pets (yours and a friend's) over the internet.
+
+Off by default. Both pets share a secret **chat code**. From it we derive (scrypt):
+- a 256-bit key: every message is end-to-end encrypted with AES-GCM before it leaves the PC;
+- a topic name on the public ntfy.sh relay (https://ntfy.sh), which only ever sees ciphertext.
+
+Each pet keeps one HTTPS stream open to `https://ntfy.sh/<topic>/json` (a background thread) and
+POSTs its own messages to `https://ntfy.sh/<topic>`. Message text is never logged.
+What ntfy.sh can see: your IP address, the topic name, message sizes and times.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import os
+import re
+import secrets
+import threading
+import time
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+
+from PySide6.QtCore import QObject, Signal
+
+log = logging.getLogger(__name__)
+
+SERVER = "https://ntfy.sh"
+MAX_TEXT = 140              # characters per message
+MAX_NAME = 20
+MAX_AGE_S = 10 * 60         # ignore messages older than this (or this far in the future)
+SEND_TIMEOUT_S = 10.0
+READ_TIMEOUT_S = 90.0       # ntfy sends a keepalive every ~45 s
+BACKOFF_S = (5, 10, 30, 60)
+MIN_CODE_CHARS = 16
+_AAD = b"byte-pet-chat-v1"
+_SALT = b"byte-pet-chat-v1"
+_USER_AGENT = "ByteBuddy"
+_CONTROL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]")
+
+
+# -- pure helpers -----------------------------------------------------------------------------
+def normalize_code(code: str) -> str:
+    """Letters and digits only, upper case (so spaces, dashes and case don't matter)."""
+    return re.sub(r"[^0-9A-Za-z]", "", code or "").upper()
+
+
+def code_ok(code: str) -> bool:
+    return len(normalize_code(code)) >= MIN_CODE_CHARS
+
+
+def new_code() -> str:
+    """A fresh random code: 20 base32 characters (100 bits), grouped for reading aloud."""
+    raw = base64.b32encode(secrets.token_bytes(15)).decode()[:20]
+    return "-".join(raw[i:i + 5] for i in range(0, 20, 5))
+
+
+@dataclass(frozen=True)
+class Channel:
+    key: bytes      # AES-256-GCM key
+    topic: str      # ntfy topic
+
+
+def derive(code: str) -> Channel:
+    """Key and topic from the shared code (the same code always gives the same channel)."""
+    if not code_ok(code):
+        raise ValueError("chat code is too short")
+    out = hashlib.scrypt(normalize_code(code).encode(), salt=_SALT, n=2 ** 14, r=8, p=1, dklen=64)
+    topic = "bytepet_" + base64.b32encode(out[32:]).decode().rstrip("=").lower()[:40]
+    return Channel(out[:32], topic)
+
+
+def clean_text(text: str, limit: int) -> str:
+    return _CONTROL.sub(" ", text or "").strip()[:limit]
+
+
+def seal(key: bytes, payload: dict) -> str:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = os.urandom(12)
+    data = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(nonce + AESGCM(key).encrypt(nonce, data, _AAD)).decode()
+
+
+def unseal(key: bytes, token: str) -> dict | None:
+    """The payload, or None if it isn't ours / was tampered with / is malformed."""
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    try:
+        raw = base64.urlsafe_b64decode(token.encode())
+        if len(raw) < 12 + 16:
+            return None
+        data = AESGCM(key).decrypt(raw[:12], raw[12:], _AAD)
+        payload = json.loads(data.decode("utf-8"))
+    except (InvalidTag, ValueError, UnicodeDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def make_payload(sender: str, name: str, text: str, now: float) -> dict:
+    return {"v": 1, "from": sender, "name": clean_text(name, MAX_NAME),
+            "text": clean_text(text, MAX_TEXT), "ts": round(now)}
+
+
+def accept(payload: dict | None, me: str, now: float) -> tuple[str, str] | None:
+    """(name, text) if `payload` is a fresh, well-formed message from someone else."""
+    if not payload or payload.get("v") != 1 or payload.get("from") == me:
+        return None
+    ts, text, name = payload.get("ts"), payload.get("text"), payload.get("name")
+    if not isinstance(ts, (int, float)) or abs(now - ts) > MAX_AGE_S:
+        return None
+    if not isinstance(text, str) or not isinstance(name, str):
+        return None
+    text, name = clean_text(text, MAX_TEXT), clean_text(name, MAX_NAME)
+    if not text:
+        return None
+    return name or "Friend", text
+
+
+# -- Qt / network ---------------------------------------------------------------------------
+@dataclass
+class _Stream:
+    channel: Channel
+    stop: threading.Event = field(default_factory=threading.Event)
+
+
+class PetChat(QObject):
+    """Receives (background thread -> `received`) and sends (background thread -> `sent`)."""
+    received = Signal(str, str)        # (name, text)
+    sent = Signal(bool)                # delivered to the relay?
+
+    def __init__(self, sender_id: str, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self.sender_id = sender_id
+        self.name = ""
+        self._stream: _Stream | None = None
+        self._seen: set[str] = set()
+
+    @property
+    def active(self) -> bool:
+        return self._stream is not None
+
+    def configure(self, enabled: bool, code: str, name: str) -> None:
+        """Start, restart (new code) or stop listening."""
+        self.name = name
+        channel = derive(code) if enabled and code_ok(code) else None
+        if self._stream is not None and channel == self._stream.channel:
+            return
+        self.stop()
+        if channel is None:
+            return
+        self._stream = s = _Stream(channel)
+        threading.Thread(target=self._listen, args=(s,), name="pet-chat", daemon=True).start()
+        log.info("pet chat on")
+
+    def stop(self) -> None:
+        s, self._stream = self._stream, None
+        if s is None:
+            return
+        # Returns at once. The reader (a daemon thread, so it never delays quitting) may be
+        # blocked in a TLS read that Windows won't interrupt (and close() would wait on its
+        # lock); it ignores everything from now on and exits at the next keepalive (~45 s).
+        s.stop.set()
+        log.info("pet chat off")
+
+    def send(self, text: str) -> bool:
+        """Encrypt and post `text` in the background; False if chat is off or text is empty."""
+        s = self._stream
+        text = clean_text(text, MAX_TEXT)
+        if s is None or not text:
+            return False
+        token = seal(s.channel.key, make_payload(self.sender_id, self.name, text, time.time()))
+        threading.Thread(target=self._post, args=(s.channel.topic, token), daemon=True).start()
+        return True
+
+    def _post(self, topic: str, token: str) -> None:
+        req = urllib.request.Request(f"{SERVER}/{topic}", data=token.encode(), method="POST",
+                                     headers={"User-Agent": _USER_AGENT, "Cache": "yes"})
+        try:
+            with urllib.request.urlopen(req, timeout=SEND_TIMEOUT_S) as r:
+                ok = 200 <= r.status < 300
+        except Exception as e:
+            log.warning("pet chat: sending failed (%s)", type(e).__name__)
+            ok = False
+        self.sent.emit(ok)
+
+    def _listen(self, s: _Stream) -> None:
+        since = str(int(time.time()) - 60)
+        failures = 0
+        while not s.stop.is_set():
+            url = f"{SERVER}/{s.channel.topic}/json?" + urllib.parse.urlencode({"since": since})
+            req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+            try:
+                with urllib.request.urlopen(req, timeout=READ_TIMEOUT_S) as r:
+                    failures = 0
+                    for line in r:
+                        if s.stop.is_set():
+                            return
+                        since = self._handle_line(s, line) or since
+            except Exception as e:
+                if s.stop.is_set():
+                    return
+                delay = BACKOFF_S[min(failures, len(BACKOFF_S) - 1)]
+                failures += 1
+                log.info("pet chat: connection dropped (%s); retrying in %d s", type(e).__name__, delay)
+                s.stop.wait(delay)
+
+    def _handle_line(self, s: _Stream, line: bytes) -> str | None:
+        """Process one ntfy event; returns its id (to resume from) for messages."""
+        try:
+            event = json.loads(line)
+        except ValueError:
+            return None
+        if event.get("event") != "message":
+            return None
+        mid = str(event.get("id", ""))
+        if mid in self._seen:
+            return mid
+        if len(self._seen) > 1000:      # old ids can't come back (`since` moves on)
+            self._seen.clear()
+        self._seen.add(mid)
+        got = accept(unseal(s.channel.key, str(event.get("message", ""))), self.sender_id, time.time())
+        if got is not None and not s.stop.is_set():
+            log.info("pet chat: message received")
+            self.received.emit(*got)
+        return mid or None
