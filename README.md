@@ -7,6 +7,24 @@ then gets a visit from a little robot friend called Byte.
 Windows 10 or 11. No telemetry and no network access, except [Pet chat](#pet-chat), which is off
 unless you turn it on.
 
+## Features
+
+- **A real desktop pet.** Walks the taskbar, lands on and rides window title bars, falls when the
+  window goes away. Drag it, throw it, pat it.
+- **Tamagotchi needs.** Food, happiness and energy, growing up from baby to teen to adult, sad
+  moods when neglected, and (optional) a ghost mode you can revive.
+- **[Pet chat](#pet-chat).** Send short, end-to-end encrypted messages to a friend's pet; they pop
+  up in a speech bubble over it.
+- **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
+- **Notices your computer.** Types along when you type, puts on headphones for music, watches
+  full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
+  busy, suggests a coffee break, and hides for games.
+- **Little surprises.** Reading, coffee, dances, startled jumps, and visits from Byte the robot.
+- **Respects your focus.** Do not disturb (by hand, on a schedule, or automatic for full-screen
+  apps), sounds off by default, and every behaviour can be turned off.
+- **Private.** Typing detection counts key presses only, never which keys. Nothing leaves your PC
+  unless you turn on Pet chat.
+
 ## Install
 
 1. Get the `ByteBuddy` folder: build it (see [Build the exe](#build-the-exe)) or copy a build you
@@ -155,9 +173,23 @@ How it works and what leaves your PC:
   address, the topic name and when messages are sent. Anyone without the code can't read or
   forge messages. Old (over 10 minutes) and replayed messages are ignored.
 - The code is stored in `%APPDATA%\ByteBuddy\settings.json` and is never logged; message text is
-  never logged either. Treat the code like a password: anyone who has it can read and send.
+  never logged either. A random id in `chat_id` (same folder) lets your pet recognise its own
+  messages, even after a restart; delete it any time and a new one is made. Treat the code like a password: anyone who has it can read and send.
   Press **New code** (and share it again) to change it.
 - Everyone who shares a code is in one group: each message goes to all of them.
+
+## Your data
+
+Everything lives in `%APPDATA%\ByteBuddy` (or the folder in `BYTEBUDDY_HOME`):
+
+| File | What it is |
+|---|---|
+| `settings.json` | your settings (including the Pet chat code) |
+| `state.json` | Miso's needs, age and stage |
+| `chat_id` | a random id for Pet chat (made on first start) |
+| `logs\` | log files (below) |
+
+Delete the folder to start completely fresh; to just get a new pet, use **Settings → Reset pet…**.
 
 ## Logs
 
