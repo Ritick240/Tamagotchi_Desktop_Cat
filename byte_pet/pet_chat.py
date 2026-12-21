@@ -106,7 +106,7 @@ def load_sender_id(path: Path) -> str:
         sid = path.read_text(encoding="utf-8").strip()
         if re.fullmatch(r"[0-9a-f]{16}", sid):
             return sid
-    except OSError:
+    except (OSError, ValueError):     # missing, unreadable, or not text (UnicodeDecodeError)
         pass
     sid = secrets.token_hex(8)
     try:

@@ -203,6 +203,9 @@ def test_sender_id_survives_restarts(tmp_path):
     assert accept(mine, load_sender_id(path), now) is None    # ...still recognised as mine after
     path.write_text("garbage", encoding="utf-8")
     assert load_sender_id(path) != "garbage"               # a corrupt file gets a fresh id
+    path.write_bytes(b"\xff\xfe\x00\x81 not text")
+    fresh = load_sender_id(path)                           # binary junk: no crash, fresh id
+    assert len(fresh) == 16 and load_sender_id(path) == fresh
 
 
 def test_stopped_stream_does_not_swallow_messages(qapp):
