@@ -1,4 +1,4 @@
-"""The small transparent, always-on-top window that is Byte.
+"""The small transparent, always-on-top window that is the pet.
 
 A single QTimer at the sprite set's fps drives everything: physics, brain decisions (4 Hz or
 when inputs change), and frame changes. The window only moves when its integer position
@@ -15,9 +15,9 @@ right-click = `menu_requested`, Shift + right-click = `debug_menu_requested`.
 
 Cursor: each tick the cursor position (and the left button's up/down state) feeds
 `CursorSense`: near -> look at it (the `look` frame is picked by direction, not time),
-lingering -> curious, whizzing past / a click right next to Byte -> startled.
+lingering -> curious, whizzing past / a click right next to the pet -> startled.
 
-Watch mode (a full-screen video is playing): Byte sits at 1x, semi-transparent, in the bottom
+Watch mode (a full-screen video is playing): the pet sits at 1x, semi-transparent, in the bottom
 right corner of that screen with popcorn.
 """
 from __future__ import annotations
@@ -55,11 +55,11 @@ BOOP_IMPACT = 900.0                # squash strength of the instant click feedba
 MIRRORABLE = frozenset({"walk"})   # sprites that have a facing; the rest are front-facing
 MAX_DT_S = 0.05                    # don't teleport/tunnel after a stall
 WATCH_OPACITY = 0.6
-WATCH_CORNER_PX = 24               # gap between Byte and the screen's right edge when watching
+WATCH_CORNER_PX = 24               # gap between the pet and the screen's right edge when watching
 GHOST_LIFT_PX = 10.0               # a ghost floats this far above the ground...
 GHOST_BOB_PX = 4.0                 # ...bobbing up and down this much...
 GHOST_BOB_S = 2.4                  # ...this slowly
-EYES_AT = 0.55                     # Byte's eyes, as a fraction of the feet height from the top
+EYES_AT = 0.55                     # the pet's eyes, as a fraction of the feet height from the top
 
 
 class PetWindow(QWidget):
@@ -122,7 +122,7 @@ class PetWindow(QWidget):
         self._press_global: QPointF | None = None
         self._grab_offset = QPointF(0, 0)
         self._samples: deque[tuple[float, float, float]] = deque(maxlen=16)
-        # A click squashes Byte at once ("boop") but only reports `clicked` (-> hop) once the
+        # A click squashes the pet at once ("boop") but only reports `clicked` (-> hop) once the
         # double-click time has passed, so a hop never moves him away from a double-click.
         self._click_timer = QTimer(self)
         self._click_timer.setSingleShot(True)
@@ -184,7 +184,7 @@ class PetWindow(QWidget):
         return 1.0 if self._watch_mode else self.settings.scale
 
     def apply_settings(self, settings: Settings) -> None:
-        """Switch fps set / scale / walk speed live, keeping Byte's feet where they are."""
+        """Switch fps set / scale / walk speed live, keeping the pet's feet where they are."""
         old = self.settings
         self.settings = settings
         self.brain.walk_speed = settings.walk_speed
@@ -213,7 +213,7 @@ class PetWindow(QWidget):
 
     def set_watch_mode(self, on: bool, screen: QScreen | None = None) -> None:
         """Sit small and semi-transparent in the bottom-right corner of `screen` (a full-screen
-        video is playing), or go back to normal where Byte was before."""
+        video is playing), or go back to normal where the pet was before."""
         if on == self._watch_mode:
             return
         self._watch_mode = on
@@ -236,7 +236,7 @@ class PetWindow(QWidget):
         log.info("watch mode %s", "on" if on else "off")
 
     def place_on_ground(self, screen: QScreen | None = None) -> None:
-        """Stand Byte at the middle of a screen's ground (default: primary)."""
+        """Stand the pet at the middle of a screen's ground (default: primary)."""
         screen = screen or QGuiApplication.primaryScreen()
         g = World.ground_of(screen).as_surface()
         physics.land(self.body, g)
@@ -288,7 +288,7 @@ class PetWindow(QWidget):
 
     @property
     def current_priority(self) -> Priority:
-        """What Byte is busy with (the brain's last decision)."""
+        """What the pet is busy with (the brain's last decision)."""
         return self._out.priority
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
@@ -375,7 +375,7 @@ class PetWindow(QWidget):
         self.think_now()
 
     def let_go(self) -> None:
-        """Drop Byte if he's being held (no throw)."""
+        """Drop the pet if he's being held (no throw)."""
         self._press_global = None
         if self.body.mode == Mode.HELD:
             self._end_drag(throw=False)

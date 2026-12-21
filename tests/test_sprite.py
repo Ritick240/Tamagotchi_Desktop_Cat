@@ -5,10 +5,10 @@ from PySide6.QtGui import QImage
 
 from byte_pet.sprite import SpriteSheet, frame_index, sprite_dir
 
-EXPECTED_ANIMS = {"idle", "walk", "waiting", "thinking", "celebrate", "tired", "sleep", "eat",
-                  "fall", "drag", "typing", "sad", "context_full", "reading", "coffee", "music",
-                  "watching", "curious", "startled", "bored", "dance", "ghost", "greet",
-                  "friend_walk", "friend_wave", "look", "scratch"}
+EXPECTED_ANIMS = {"bored", "celebrate", "coffee", "curious", "dance", "drag", "eat", "fall",
+                  "friend_walk", "friend_wave", "ghost", "greet", "idle", "look", "music",
+                  "reading", "sad", "scratch", "sleep", "startled", "tired", "typing",
+                  "waiting", "walk", "watching"}
 
 
 @pytest.mark.parametrize("fps", [30, 60])

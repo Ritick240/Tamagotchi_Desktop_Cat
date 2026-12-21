@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from byte_pet.settings import (Settings, from_args, load_settings, parse_args, read_json,
+from byte_pet.settings import (Settings, load_settings, parse_args, read_json,
                                save_settings)
 
 
@@ -58,7 +58,6 @@ def test_command_line_overrides_saved(tmp_path):
 def test_bad_override_rejected(tmp_path):
     with pytest.raises(ValueError):
         load_settings(tmp_path / "x.json", parse_args(["--speed", "5"]))
-    assert from_args(["--scale", "1.5"]).scale == 1.5
 
 
 def test_save_refuses_invalid(tmp_path):

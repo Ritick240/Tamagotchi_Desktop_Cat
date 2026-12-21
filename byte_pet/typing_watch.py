@@ -1,14 +1,14 @@
-"""Typing mimic: notices when you type steadily, so Byte can type along.
+"""Typing mimic: notices when you type steadily, so the pet can type along.
 
 Privacy: this only counts key-*down* timestamps. It never records, logs or stores which keys
 were pressed. To ignore auto-repeat (holding a key sends repeated key-downs), it keeps the
 scan codes of the keys *currently held* in memory and drops each one on key-up; that set is
 never written anywhere.
 
-How: Windows Raw Input with RIDEV_INPUTSINK, which hands Byte a copy of keyboard input even
+How: Windows Raw Input with RIDEV_INPUTSINK, which hands the pet a copy of keyboard input even
 when another app has focus. Unlike a low-level keyboard hook (WH_KEYBOARD_LL) it isn't in the
-path of your keystrokes, so if Byte is ever busy your typing doesn't lag. Input to apps running
-as administrator isn't visible to Byte (Windows' UIPI), so typing there isn't noticed.
+path of your keystrokes, so if the pet is ever busy your typing doesn't lag. Input to apps running
+as administrator isn't visible to the pet (Windows' UIPI), so typing there isn't noticed.
 """
 from __future__ import annotations
 

@@ -167,7 +167,7 @@ traceback and the pet keeps running; a native crash goes to `faults.log` in the 
 ## Build the exe
 
 ```powershell
-venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python -m pip install -r requirements-dev.txt
 venv\Scripts\pyinstaller ByteBuddy.spec --noconfirm
 ```
 
@@ -182,6 +182,7 @@ PyInstaller can't replace a running `dist\ByteBuddy`.
 ## Tests
 
 ```powershell
+venv\Scripts\python -m pip install -r requirements-dev.txt
 venv\Scripts\python -m pytest
 ```
 

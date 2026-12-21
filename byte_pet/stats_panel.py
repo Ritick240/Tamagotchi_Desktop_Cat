@@ -1,4 +1,4 @@
-"""Small stats popup near Byte: Food / Happy / Energy bars, age, stage, care score."""
+"""Small stats popup near the pet: Food / Happy / Energy bars, age, stage, care score."""
 from __future__ import annotations
 
 import time
@@ -92,7 +92,7 @@ class StatsPanel(QWidget):
         self.sub.setText(f"Age {format_age(n.age_days(time.time()))} · care {n.care_score:.0f}%")
 
     def show_near(self, anchor: QRect) -> None:
-        """Show above `anchor` (Byte's window rect), kept inside the anchor's screen."""
+        """Show above `anchor` (the pet's window rect), kept inside the anchor's screen."""
         self.refresh()
         self.adjustSize()
         screen = QGuiApplication.screenAt(anchor.center()) or QGuiApplication.primaryScreen()

@@ -25,12 +25,6 @@
       "duration_ms": 1200,
       "loop": true
     },
-    "thinking": {
-      "image": "thinking.png",
-      "frames": 96,
-      "duration_ms": 1600,
-      "loop": true
-    },
     "celebrate": {
       "image": "celebrate.png",
       "frames": 60,
@@ -75,12 +69,6 @@
     },
     "sad": {
       "image": "sad.png",
-      "frames": 120,
-      "duration_ms": 2000,
-      "loop": true
-    },
-    "context_full": {
-      "image": "context_full.png",
       "frames": 120,
       "duration_ms": 2000,
       "loop": true

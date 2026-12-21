@@ -2,7 +2,7 @@
 
 - byte.log: everything at INFO and above, rotated at 1 MB, 5 old files kept.
 - Uncaught exceptions (main thread, other threads, and Qt slots, which PySide reports through
-  sys.excepthook) are logged with their traceback instead of vanishing. Byte keeps running.
+  sys.excepthook) are logged with their traceback instead of vanishing. The pet keeps running.
 - faults.log: native crashes (segfaults in Qt or a driver) via faulthandler.
 - Qt's own warnings go to the log too.
 """

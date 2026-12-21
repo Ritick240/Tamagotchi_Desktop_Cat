@@ -1,4 +1,4 @@
-"""Surprises, Pixie, ghost mode and watch mode, driven with Qt but no real clock waits."""
+"""Surprises, friend visits, ghost mode and watch mode, driven with Qt but no real clock waits."""
 import random
 import time
 from dataclasses import replace
@@ -37,9 +37,9 @@ def test_random_timer():
     assert 500 <= t.next_at <= 600
 
 
-@pytest.mark.parametrize("byte_x,from_left", [(300, True), (1600, False)])
-def test_friend_visit_path(byte_x, from_left):
-    v = FriendVisit(0, 1920, byte_x, start=0.0)
+@pytest.mark.parametrize("pet_x,from_left", [(300, True), (1600, False)])
+def test_friend_visit_path(pet_x, from_left):
+    v = FriendVisit(0, 1920, pet_x, start=0.0)
     d = 1 if from_left else -1
     assert v.start_x == (-OFFSCREEN_PX if from_left else 1920 + OFFSCREEN_PX)
     t, phases = 0.0, []
@@ -51,17 +51,15 @@ def test_friend_visit_path(byte_x, from_left):
     names = [p[0] for p in phases]
     assert names == ["in", "greet", "out", "gone"]
     _, t_greet, x_greet, facing = phases[1]
-    assert x_greet == byte_x - d * STOP_GAP_PX and facing == -d        # stops beside Byte, faces him
+    assert x_greet == pet_x - d * STOP_GAP_PX and facing == -d        # stops beside Byte, faces him
     assert phases[2][1] - t_greet == pytest.approx(GREET_S, abs=0.06)
     assert phases[2][3] == d                                          # leaves the other way
 
 
-def test_friend_visit_follows_byte_and_can_leave_early():
+def test_friend_visit_follows_the_pet():
     v = FriendVisit(0, 1920, 500, start=0.0)
-    v.step(0.05, byte_x=200)
+    v.step(0.05, pet_x=200)
     assert v.stop_x == 200 - STOP_GAP_PX
-    v.leave(0.1)
-    assert v.step(0.15).phase == "out"
 
 
 # -- with Qt ----------------------------------------------------------------------------------
@@ -74,14 +72,14 @@ def test_friend_visit_flow(qapp, tmp_path):
     pet.needs.happiness = 50
     assert sur.friend_visit()
     assert sur.friend.isVisible() and w.surprise_inputs["friend_visit"] == "wait"
-    assert not sur.friend_visit()                       # only one Pixie at a time
+    assert not sur.friend_visit()                       # only one visit at a time
     sur._friend_phase("greet")
     assert w.surprise_inputs["friend_visit"] == "greet" and pet.needs.happiness >= 64
     out = w.brain.update(w._make_inputs(False, False), time.monotonic())
     assert out.anim == "greet"
     sur._friend_phase("out")
     assert "friend_visit" not in w.surprise_inputs
-    w.hide()                                            # hiding Byte sends Pixie home
+    w.hide()                                            # hiding the pet sends the friend home
     assert not sur.friend.isVisible() and not sur.friend.active
     sur.friend.stop()
 

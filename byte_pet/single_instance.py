@@ -1,9 +1,9 @@
-"""One Byte per user session: a named mutex, plus a named event a second launch uses to say
+"""One pet per user session: a named mutex, plus a named event a second launch uses to say
 "show the pet" to the first one. The first checks the event twice a second with a zero-timeout
 wait (PySide6 6.12's QWinEventNotifier binding can't take a HANDLE, so it isn't used).
 
 The names include a hash of the app-data folder, so a test copy using BYTEBUDDY_HOME never
-collides with your real Byte.
+collides with your real pet.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ class SingleInstance:
         self.show_event = None
 
     def acquire(self) -> bool:
-        """True if we're the first Byte. Keep this object alive for the app's lifetime."""
+        """True if we're the first instance. Keep this object alive for the app's lifetime."""
         ctypes.set_last_error(0)
         handle = _k32.CreateMutexW(None, False, self.mutex_name)
         if not handle:
@@ -57,7 +57,7 @@ class SingleInstance:
         return True
 
     def signal_first(self) -> bool:
-        """From a second launch: ask the running Byte to show himself."""
+        """From a second launch: ask the running pet to show himself."""
         handle = _k32.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, False, self.event_name)
         if not handle:
             return False

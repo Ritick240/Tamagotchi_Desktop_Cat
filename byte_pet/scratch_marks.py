@@ -1,6 +1,6 @@
 """Scratch marks: after a `scratch`, claw marks stay on the screen for a while, then fade out.
 
-Each mark is its own small click-through, always-on-top window showing the character's
+Each mark is its own small click-through, always-on-top window showing the sprite set's
 `scratch_marks` overlay at the exact top-left where the pet's frame was (the overlay matches the
 marks on the last frame of `scratch`, so the hand-off is seamless). At most `max_marks` are on
 screen; a new one pushes out the oldest.

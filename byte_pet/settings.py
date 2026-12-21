@@ -33,7 +33,7 @@ class Settings:
     dnd_schedule: bool = False # do-not-disturb every day between dnd_start and dnd_end
     dnd_start: str = "22:00"
     dnd_end: str = "08:00"
-    typing_detection: bool = True  # Byte types along when you type (counts key presses only)
+    typing_detection: bool = True  # the pet types along when you type (counts key presses only)
     # activities (each can be turned off)
     act_coffee: bool = True        # coffee-break nudge after 90 active minutes; random sips
     act_reading: bool = True       # reads a little book now and then
@@ -92,13 +92,6 @@ def parse_args(argv: list[str] | None = None) -> dict:
     a = p.parse_args(argv)
     given = {"fps_set": a.fps, "scale": a.scale, "walk_speed": a.speed}
     return {k: v for k, v in given.items() if v is not None}
-
-
-def from_args(argv: list[str] | None = None) -> Settings:
-    """Defaults + command-line overrides (no saved settings)."""
-    s = replace(Settings(), **parse_args(argv))
-    s.validate()
-    return s
 
 
 def load_settings(path: Path, overrides: dict | None = None) -> Settings:

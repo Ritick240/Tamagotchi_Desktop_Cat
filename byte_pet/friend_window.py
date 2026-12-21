@@ -1,10 +1,10 @@
-"""The pet's friend (Byte for Miso, Pixie for Byte): a second small transparent window that
+"""The pet's friend Byte, a little robot: a second small transparent window that
 visits now and then. It is drawn in the pet's own sprite set (`friend_walk` / `friend_wave`).
 
 A visit: the friend walks in from the nearest screen edge (`friend_walk`, mirrored when walking
-left), stops next to Byte, both wave for GREET_S (`friend_wave` + Byte's `greet`), then she
+left), stops next to the pet, both wave for GREET_S (`friend_wave` + the pet's `greet`), then it
 walks out the other way and the window hides. She ignores the mouse entirely (clicks pass
-through her) and uses Byte's sprite sheet, so she has the same fps and size.
+through it) and uses the pet's sprite sheet, so it has the same fps and size.
 
 `FriendVisit` is the pure part (positions over time); `FriendWindow` draws it.
 """
@@ -20,13 +20,14 @@ from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtWidgets import QWidget
 
 from .overlay import assert_topmost, setup_overlay
+from .settings import FRIEND_NAME
 from .world import window_y_for
 
 log = logging.getLogger(__name__)
 
 WALK_SPEED = 70.0          # logical px/s
 GREET_S = 3.0
-STOP_GAP_PX = 46.0         # distance from Byte's centre where she stops
+STOP_GAP_PX = 46.0         # distance from the pet's centre where it stops
 OFFSCREEN_PX = 40.0        # starts / ends this far beyond the screen edge
 MAX_VISIT_S = 120.0        # safety net: always leave eventually
 
@@ -39,25 +40,25 @@ class FriendStep:
 
 
 class FriendVisit:
-    """Pixie's path for one visit, between screen edges `left`..`right`, to Byte at `byte_x`."""
+    """The friend's path for one visit, between screen edges `left`..`right`, to the pet at `pet_x`."""
 
-    def __init__(self, left: float, right: float, byte_x: float, start: float) -> None:
-        from_left = byte_x - left <= right - byte_x          # nearest edge
+    def __init__(self, left: float, right: float, pet_x: float, start: float) -> None:
+        from_left = pet_x - left <= right - pet_x          # nearest edge
         self.dir = 1 if from_left else -1                     # walking direction coming in
         self.start_x = left - OFFSCREEN_PX if from_left else right + OFFSCREEN_PX
         self.exit_x = right + OFFSCREEN_PX if from_left else left - OFFSCREEN_PX
-        self.stop_x = byte_x - self.dir * STOP_GAP_PX
+        self.stop_x = pet_x - self.dir * STOP_GAP_PX
         self.t0 = start
         self.x = self.start_x
         self.phase = "in"
         self._phase_since = start
         self._last = start
 
-    def step(self, now: float, byte_x: float | None = None) -> FriendStep:
+    def step(self, now: float, pet_x: float | None = None) -> FriendStep:
         dt = max(0.0, min(now - self._last, 0.1))
         self._last = now
-        if byte_x is not None and self.phase == "in":
-            self.stop_x = byte_x - self.dir * STOP_GAP_PX     # Byte may have been nudged
+        if pet_x is not None and self.phase == "in":
+            self.stop_x = pet_x - self.dir * STOP_GAP_PX     # the pet may have been nudged
         if now - self.t0 > MAX_VISIT_S and self.phase in ("in", "greet"):
             self._enter("out", now)
         if self.phase == "in":
@@ -72,32 +73,28 @@ class FriendVisit:
             self.x += self.dir * WALK_SPEED * dt
             if (self.x - self.exit_x) * self.dir >= 0:
                 self.phase = "gone"
-        facing = self.dir if self.phase in ("in", "out") else -self.dir   # greet: face Byte
+        facing = self.dir if self.phase in ("in", "out") else -self.dir   # greet: face the pet
         return FriendStep(self.x, self.phase, facing)
-
-    def leave(self, now: float) -> None:
-        if self.phase in ("in", "greet"):
-            self._enter("out", now)
 
     def _enter(self, phase: str, now: float) -> None:
         self.phase, self._phase_since = phase, now
 
 
 class FriendWindow(QWidget):
-    """Draws Pixie. `start(...)` begins a visit; `on_phase(phase)` reports progress."""
+    """Draws the visiting friend. `start(...)` begins a visit; `on_phase(phase)` reports progress."""
 
     def __init__(self, sheet_provider: Callable[[], object]) -> None:
         super().__init__(None)
         self._sheet_provider = sheet_provider
         self.on_phase: Callable[[str], None] = lambda phase: None
-        self.byte_x: Callable[[], float | None] = lambda: None
+        self.pet_x: Callable[[], float | None] = lambda: None
         self.visit: FriendVisit | None = None
         self._ground_y = 0.0
         self._anim_ms = 0.0
         self._last = time.monotonic()
         self._phase = ""
         self._pix: QPixmap | None = None
-        self.setWindowTitle("Pixie")
+        self.setWindowTitle(FRIEND_NAME)
         setup_overlay(self, Qt.WindowType.WindowTransparentForInput)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
@@ -106,19 +103,19 @@ class FriendWindow(QWidget):
     def active(self) -> bool:
         return self.visit is not None
 
-    def start(self, screen_rect: QRect, ground_y: float, byte_x: float) -> None:
+    def start(self, screen_rect: QRect, ground_y: float, pet_x: float) -> None:
         sheet = self._sheet_provider()
         self.setFixedSize(*sheet.logical_size)
         self._ground_y = ground_y
         now = time.monotonic()
-        self.visit = FriendVisit(screen_rect.left(), screen_rect.right(), byte_x, now)
+        self.visit = FriendVisit(screen_rect.left(), screen_rect.right(), pet_x, now)
         self._last, self._anim_ms, self._phase = now, 0.0, ""
         self._timer.setInterval(sheet.frame_interval_ms)
         self._timer.start()
         self._tick()
         self.show()
         assert_topmost(self)
-        log.info("Pixie is visiting (from the %s)", "left" if self.visit.dir > 0 else "right")
+        log.info("the friend is visiting (from the %s)", "left" if self.visit.dir > 0 else "right")
 
     def stop(self) -> None:
         self._timer.stop()
@@ -129,7 +126,7 @@ class FriendWindow(QWidget):
         try:
             self._tick_inner()
         except Exception:
-            log.exception("Pixie tick failed")
+            log.exception("friend tick failed")
             self.stop()
             self.on_phase("gone")
 
@@ -140,7 +137,7 @@ class FriendWindow(QWidget):
         now = time.monotonic()
         self._anim_ms += min(now - self._last, 1.0) * 1000.0
         self._last = now
-        st = v.step(now, self.byte_x())
+        st = v.step(now, self.pet_x())
         if st.phase != self._phase:
             self._phase = st.phase
             self._anim_ms = 0.0

@@ -244,10 +244,10 @@ def main(argv: list[str] | None = None) -> int:
     instance = SingleInstance(app_dir)
     if not instance.acquire():
         shown = instance.signal_first()
-        log.info("Byte is already running; %s", "asked it to show itself" if shown else
+        log.info("The pet is already running; %s", "asked it to show itself" if shown else
                  "could not reach it")
         return 0
-    log.info("Byte %s starting (Python %s, frozen=%s); logs in %s", __version__,
+    log.info("ByteBuddy %s starting (Python %s, frozen=%s); logs in %s", __version__,
              sys.version.split()[0], getattr(sys, "frozen", False), log_dir)
     settings = load_settings(app_dir / SETTINGS_FILE, overrides)
 
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         code = byte.run()
     finally:
         instance.release()
-    log.info("Byte stopped (exit code %s)", code)
+    log.info("ByteBuddy stopped (exit code %s)", code)
     logging.shutdown()
     return code
 

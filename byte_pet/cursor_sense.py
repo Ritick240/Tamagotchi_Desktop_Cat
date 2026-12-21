@@ -1,11 +1,11 @@
-"""What Byte notices about the mouse cursor. Pure Python (fed positions and times; no Qt).
+"""What the pet notices about the mouse cursor. Pure Python (fed positions and times; no Qt).
 
-- near:    the cursor is within NEAR_PX of Byte -> he looks at it (`look`, one frame per
+- near:    the cursor is within NEAR_PX of the pet -> he looks at it (`look`, one frame per
            direction, picked by `look_pose`).
 - linger:  it has stayed near for LINGER_S -> `curious` for CURIOUS_S, then back to looking
            (until the cursor leaves and comes back).
 - startle: the cursor whizzes past within STARTLE_PX faster than STARTLE_SPEED, or you click
-           within CLICK_STARTLE_PX of Byte but not on him. At most once per STARTLE_COOLDOWN_S.
+           within CLICK_STARTLE_PX of the pet but not on him. At most once per STARTLE_COOLDOWN_S.
 
 Only positions and the left button's up/down state are used; nothing is recorded.
 """
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from .physics import throw_velocity
 
 NEAR_PX = 150.0
-CENTER_PX = 18.0              # cursor on Byte's face: look straight ahead
+CENTER_PX = 18.0              # cursor on the pet's face: look straight ahead
 LINGER_S = 1.5
 CURIOUS_S = 3.2               # two loops of `curious`
 STARTLE_PX = 80.0
@@ -32,7 +32,7 @@ COMPASS = ("e", "ne", "n", "nw", "w", "sw", "s", "se")
 
 
 def look_pose(dx: float, dy: float) -> str:
-    """Direction from Byte to the cursor (screen coordinates) as a `look` pose name."""
+    """Direction from the pet to the cursor (screen coordinates) as a `look` pose name."""
     if math.hypot(dx, dy) < CENTER_PX:
         return "center"
     angle = math.degrees(math.atan2(-dy, dx)) % 360.0
@@ -58,7 +58,7 @@ class CursorSense:
     def update(self, now: float, cx: float, cy: float, bx: float, by: float,
                button_down: bool = False, over_byte: bool = False,
                look: bool = True, startle: bool = True) -> bool:
-        """Feed one sample: cursor (cx, cy), Byte's centre (bx, by). Returns True to startle."""
+        """Feed one sample: cursor (cx, cy), the pet's centre (bx, by). Returns True to startle."""
         dx, dy = cx - bx, cy - by
         dist = math.hypot(dx, dy)
         self._trail.append((now, cx, cy))

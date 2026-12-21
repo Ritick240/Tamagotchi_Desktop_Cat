@@ -1,9 +1,7 @@
+# Runtime dependencies of the pet
 PySide6>=6.10
 pywin32>=311
 psutil>=6.0
 pycaw>=20240316
-pytest>=8.0
-Pillow>=10.0
 windows-toasts>=1.3
-pyinstaller>=6.10
 cryptography>=44

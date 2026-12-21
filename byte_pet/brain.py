@@ -6,15 +6,15 @@ Priorities (highest first):
     > watching > typing > music/dance > curious/look > sad > coffee break > bored
     > idle activities (reading/coffee) > walk/idle
 - debug: an animation forced from the hidden debug menu (timed).
-- startled (one-shot): the cursor whizzed past or you clicked right next to Byte.
+- startled (one-shot): the cursor whizzed past or you clicked right next to the pet.
 - celebrate: mid-hop.
 - user_sleep: asleep (put to bed or collapsed), or napping while you're away.
-- ghost: "Pet can die" mode and Byte died of neglect: he only floats around as a ghost.
+- ghost: "Pet can die" mode and the pet died of neglect: he only floats around as a ghost.
   Nothing else reaches him (sleep, cursor, surprises); he can't be dragged.
 - friend_visit: the pet's friend is visiting: the pet waits, then waves (`greet`).
 - eat (one-shot). tired: low energy, a hot CPU or a low battery.
 - play: chase the cursor.  watching: a full-screen video is playing (with popcorn).
-- typing: you're typing steadily -> Byte sits and types along, tapping at your pace.
+- typing: you're typing steadily -> the pet sits and types along, tapping at your pace.
 - music: audio is playing -> headphones; when happy, sometimes `dance`. Dance is also
   triggered on its own (timer done, once-a-day surprise).
 - curious/look: the cursor is near -> look at it; lingering -> `curious`.
@@ -23,11 +23,11 @@ Priorities (highest first):
 - bored: no input from you for a couple of minutes.
 - scratch (one-shot, within bored): bored for two loops -> stands up and claws at the screen,
   then walks off pleased (the window leaves scratch marks behind). Cooldown 30 minutes.
-- idle activities: now and then Byte reads or sips coffee for a while.
+- idle activities: now and then the pet reads or sips coffee for a while.
 - wander (idle <-> walk).
 
 Mood effects while wandering: hungry -> slower walk; happy -> more celebrate hops.
-At night Byte is sleepier: tired sooner, slower, and idles longer.
+At night the pet is sleepier: tired sooner, slower, and idles longer.
 """
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ SAD_WALK_SECONDS = (1.5, 4.0)  # ...and walks are shorter
 
 GHOST_SPEED_FACTOR = 0.5
 
-MUSIC_DANCE_EVERY_S = 30.0     # while music plays and Byte is happy, roll for a dance this often
+MUSIC_DANCE_EVERY_S = 30.0     # while music plays and the pet is happy, roll for a dance this often
 MUSIC_DANCE_CHANCE = 0.25
 DANCE_SECONDS = 10.0
 SCRATCH_AFTER_BORED_S = 8.0     # bored for two loops of `bored` (4 s each) -> scratch
@@ -157,7 +157,6 @@ class Brain:
         self._eat_until = -1e18
         self._play_until = -1e18
         self._next_play_hop = -1e18
-        self.catches = 0           # cursor catches during the current play session
         self._startled_until = -1e18
         self._dance_until = -1e18
         self._next_dance_roll = -1e18
@@ -191,7 +190,6 @@ class Brain:
     def start_play(self, now: float, duration_s: float = PLAY_SECONDS) -> None:
         self._play_until = now + duration_s
         self._next_play_hop = now
-        self.catches = 0
 
     def stop_play(self) -> None:
         self._play_until = -1e18
@@ -315,7 +313,6 @@ class Brain:
             hop = now >= self._next_play_hop
             if hop:
                 self._next_play_hop = now + PLAY_HOP_COOLDOWN
-                self.catches += 1
             return self._out("celebrate", Priority.PLAY, hop=hop)
         self._direction = RIGHT if dx > 0 else LEFT
         if (self._direction == LEFT and i.at_left_edge) or (self._direction == RIGHT and i.at_right_edge):

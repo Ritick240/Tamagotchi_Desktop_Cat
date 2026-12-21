@@ -1,10 +1,10 @@
 """Tamagotchi needs: hunger, happiness, energy (0-100, higher = better). Pure and time-injectable.
 
-- `hunger` is how *fed* Byte is: 100 = full, 0 = starving (the UI labels it "Food").
+- `hunger` is how *fed* the pet is: 100 = full, 0 = starving (the UI labels it "Food").
 - All values decay over real time, also while the app is closed: `update(now)` sees a long gap
-  and applies a capped, gentle catch-up (treated as sleeping, floors so Byte never "dies").
+  and applies a capped, gentle catch-up (treated as sleeping, floors so the pet never "dies").
 - Neglect: food and happiness both at 0 (energy can't stay at 0: he collapses asleep and
-  recovers) starts a clock (`neglected_for`). In "Pet can die" mode the caller turns Byte into
+  recovers) starts a clock (`neglected_for`). In "Pet can die" mode the caller turns the pet into
   a ghost after GHOST_AFTER_S (`die`); `revive` brings him back with low stats. A ghost's needs
   are frozen.
 - Care score = time-weighted average wellbeing; together with age it drives the life stage
@@ -43,7 +43,7 @@ PLAY_MIN_ENERGY = 10.0
 
 SAD_BELOW = 30.0                   # sad when happiness is below this...
 LONELY_AFTER_S = 2 * HOUR          # ...or after this long (app running) without feed/play/click
-CHEER_UP_TO = 35.0                 # feeding or playing a sad Byte lifts happiness to at least this
+CHEER_UP_TO = 35.0                 # feeding or playing a sad pet lifts happiness to at least this
 
 GHOST_AFTER_S = DAY
 REVIVE = {"hunger": 30.0, "happiness": 35.0, "energy": 60.0}   # energy 60: awake even at night
@@ -182,7 +182,7 @@ class Needs:
 
     # -- actions ------------------------------------------------------------------------
     def feed(self, now: float) -> bool:
-        """Returns False (and changes nothing) if Byte is already full (or a ghost)."""
+        """Returns False (and changes nothing) if the pet is already full (or a ghost)."""
         self.update(now)
         if self.hunger >= FULL_AT or self.ghost:
             return False
@@ -192,7 +192,7 @@ class Needs:
         return True
 
     def play(self, now: float) -> bool:
-        """Returns False if Byte is too tired to play (or a ghost)."""
+        """Returns False if the pet is too tired to play (or a ghost)."""
         self.update(now)
         if self.energy < PLAY_MIN_ENERGY or self.ghost:
             return False

@@ -1,19 +1,19 @@
 """What's going on with the computer and its user. Pure Python (no Qt, no Win32): it is fed
 samples, so it is unit-tested with made-up clocks.
 
-- away:        no keyboard/mouse input for AWAY_AFTER_S -> Byte naps; input again -> "back".
+- away:        no keyboard/mouse input for AWAY_AFTER_S -> the pet naps; input again -> "back".
 - cpu_hot:     CPU above CPU_HOT_PCT for CPU_HOT_AFTER_S -> sweaty / tired. Cools off after
                CPU_COOL_AFTER_S below CPU_COOL_PCT (hysteresis, so it doesn't flicker).
 - low_battery: on battery power (not plugged in) and below LOW_BATTERY_PCT.
 - night:       local time within the night hours -> sleepier.
-- fullscreen:  a full-screen app is in front -> Byte hides and do-not-disturb turns on.
+- fullscreen:  a full-screen app is in front -> the pet hides and do-not-disturb turns on.
 - coffee_due:  you've been active for COFFEE_AFTER_S without a BREAK_S break (at most once
                per COFFEE_AFTER_S).
 - music:       audio has been playing for MUSIC_AFTER_S (short system sounds don't count);
                ends after MUSIC_GAP_S of silence (songs have quiet bits).
 - watching:    a full-screen video: full screen + audio (within WATCH_GAP_S) + a browser /
                media player in front.
-- typing:      you're typing steadily -> Byte types along (`TypingTracker`; it only ever
+- typing:      you're typing steadily -> the pet types along (`TypingTracker`; it only ever
                sees key-down timestamps).
 """
 from __future__ import annotations

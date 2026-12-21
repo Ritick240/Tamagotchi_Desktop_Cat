@@ -10,12 +10,12 @@ log = logging.getLogger(__name__)
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "ByteBuddy"
-LAUNCHER = "run_byte.pyw"      # at the project root; runs Byte without a console window
+LAUNCHER = "run_byte.pyw"      # at the project root; runs the pet without a console window
 
 
 def launch_command(executable: str | None = None, frozen: bool | None = None,
                    project_root: Path | None = None) -> str:
-    """Command line that starts Byte at login.
+    """Command line that starts the pet at login.
 
     Packaged: the exe itself. From source: the venv's pythonw.exe (no console window) running
     `run_byte.pyw`, which works from any current directory."""

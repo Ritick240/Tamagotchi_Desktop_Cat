@@ -1,4 +1,4 @@
-"""Where Byte can stand: the ground of each monitor and the title bars of visible windows.
+"""Where the pet can stand: the ground of each monitor and the title bars of visible windows.
 
 Ground: the work area (Qt's `availableGeometry`) excludes the taskbar, so its bottom edge is the
 top of a bottom taskbar, and the screen's bottom edge when the taskbar is on the top/left/right
@@ -74,22 +74,6 @@ def window_y_for(ground_y: int, sprite_ground_y: int, scale: float) -> int:
     return ground_y - round(sprite_ground_y * scale)
 
 
-def clamp_x(x: float, width: int, ground: Ground) -> tuple[float, bool, bool]:
-    """Clamp window-left `x` so a window of `width` stays on `ground`.
-
-    Returns (x, at_left_edge, at_right_edge).
-    """
-    lo = float(ground.left)
-    hi = float(ground.right - width)
-    if hi < lo:  # absurdly narrow screen: pin to left
-        return lo, True, True
-    if x <= lo:
-        return lo, True, False
-    if x >= hi:
-        return hi, False, True
-    return x, False, False
-
-
 def phys_to_logical(px: float, py: float, screens: list[ScreenMap]) -> tuple[float, float]:
     for s in screens:
         if s.contains_phys(px, py):
@@ -134,7 +118,7 @@ def visible_top_segments(windows: list[tuple[int, int, int, int, int]],
 
 def is_usable(s: Surface, grounds: list[tuple[Ground, int]], headroom: float) -> bool:
     """A window top is usable if it is above its screen's ground (not behind the taskbar) and
-    leaves `headroom` px for Byte below the screen top (so a maximized window doesn't count).
+    leaves `headroom` px for the pet below the screen top (so a maximized window doesn't count).
     `grounds` is (ground, screen top) per screen."""
     mid = (s.left + s.right) / 2
     for g, top in grounds:

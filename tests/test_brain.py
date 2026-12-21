@@ -180,7 +180,6 @@ def test_play_chases_cursor_then_hops_when_caught():
     assert o.anim == "celebrate" and o.hop
     o = b.update(BrainInputs(x=110, cursor_x=100), 0.4)
     assert not o.hop                                   # cooldown
-    assert b.catches == 1
     o = b.update(BrainInputs(x=110, cursor_x=900, at_right_edge=True), 0.5)
     assert o.anim == "waiting"                         # can't reach: waves
     o = b.update(NO_EDGE, 8.5)

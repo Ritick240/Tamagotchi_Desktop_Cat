@@ -1,6 +1,6 @@
 import pytest
 
-from byte_pet.awareness import (AWAY_AFTER_S, CPU_HOT_AFTER_S, Awareness, Sample, dnd_active,
+from byte_pet.awareness import (AWAY_AFTER_S, Awareness, Sample, dnd_active,
                                 in_daily_window, parse_hhmm)
 
 NOON = 12 * 60
@@ -180,7 +180,7 @@ def test_typing_needs_the_streak_to_still_be_going():
 
 
 # -- coffee, music, watching, bored -----------------------------------------------------------
-from byte_pet.awareness import (BORED_AFTER_S, BREAK_S, COFFEE_AFTER_S,  # noqa: E402
+from byte_pet.awareness import (BORED_AFTER_S, BREAK_S,  # noqa: E402
                                 is_bored)
 
 

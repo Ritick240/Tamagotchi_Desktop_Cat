@@ -25,7 +25,7 @@ STATE_VERSION = 1
 NEEDS_TICK_MS = 5_000
 SAVE_EVERY_MS = 60_000
 HUNGRY_TOAST_EVERY_S = 45 * 60
-PET_HAPPINESS = 2.0            # clicking Byte is a little pat...
+PET_HAPPINESS = 2.0            # clicking the pet is a little pat...
 PET_COOLDOWN_S = 10.0          # ...that counts at most this often
 STAGE_NAMES = {"teen": "a teen", "adult": "an adult"}
 
@@ -63,7 +63,7 @@ class Pet(QObject):
 
     @property
     def name(self) -> str:
-        """The pet's name (follows the Character setting)."""
+        """The pet's name."""
         return PET_NAME
 
     # -- persistence ------------------------------------------------------------------
@@ -74,10 +74,10 @@ class Pet(QObject):
             needs = Needs.from_dict(data["needs"], now)
             away_h = (now - needs.last_update) / 3600
             events = needs.update(now)          # offline catch-up (capped, gentle)
-            log.info("restored Byte (away %.1f h): food %.0f happy %.0f energy %.0f %s",
+            log.info("restored the pet (away %.1f h): food %.0f happy %.0f energy %.0f %s",
                      away_h, needs.hunger, needs.happiness, needs.energy, events)
             return needs
-        log.info("a new Byte is born")
+        log.info("a new pet is born")
         return Needs.new(now)
 
     def save(self) -> None:
@@ -113,7 +113,7 @@ class Pet(QObject):
         lonely_for = time.monotonic() - self._last_interaction
         sad = is_sad(self.needs.happiness, lonely_for)
         if sad != self.sad:
-            log.info("Byte is %s", "sad" if sad else "no longer sad")
+            log.info("The pet is %s", "sad" if sad else "no longer sad")
             self.window.pet_inputs = {"sad": sad}
             self.window.think_now()
 
@@ -122,8 +122,8 @@ class Pet(QObject):
         self.refresh_mood()
 
     def _interacted(self, cheer: bool) -> bool:
-        """You fed, played with or clicked Byte. Feeding and playing (`cheer`) also clear
-        sadness. Returns True if Byte was sad and got cheered up."""
+        """You fed, played with or clicked the pet. Feeding and playing (`cheer`) also clear
+        sadness. Returns True if the pet was sad and got cheered up."""
         was_sad = self.sad
         self._last_interaction = time.monotonic()
         if cheer and was_sad:
@@ -138,7 +138,7 @@ class Pet(QObject):
             self.brain.start_eat(time.monotonic(), eat.duration_ms / 1000.0)
             self.window.think_now()
             self.sounds.play("eat")
-            log.info("fed Byte")
+            log.info("fed the pet")
             if self._interacted(cheer=True):     # happy hop once the meal is done
                 QTimer.singleShot(int(eat.duration_ms) + 100, self.window.hop)
 
@@ -146,7 +146,7 @@ class Pet(QObject):
         if self.needs.play(time.time()):
             self.brain.start_play(time.monotonic())
             self.window.think_now()
-            log.info("playing with Byte")
+            log.info("playing with the pet")
             if self._interacted(cheer=True):
                 self.window.hop()
 
@@ -180,7 +180,7 @@ class Pet(QObject):
 
     # -- you went away / came back ---------------------------------------------------------
     def nap(self) -> None:
-        """You've been away a while: Byte naps (and recovers energy) unless already asleep."""
+        """You've been away a while: the pet naps (and recovers energy) unless already asleep."""
         n = self.needs
         n.update(time.time())
         if not n.asleep:
@@ -201,7 +201,7 @@ class Pet(QObject):
             self.sounds.play("hello")
 
     def reset(self) -> None:
-        """Start over with a brand-new baby Byte."""
+        """Start over with a brand-new baby pet."""
         self.needs = Needs.new(time.time())
         self.window.needs = self.needs
         self.window.pet_inputs = {}
@@ -211,18 +211,18 @@ class Pet(QObject):
         self.save()
         self.refresh_mood()
         self.window.think_now()
-        log.info("Byte was reset")
+        log.info("The pet was reset")
 
     def die(self) -> None:
-        """Neglected too long ("Pet can die" mode): Byte becomes a ghost."""
+        """Neglected too long ("Pet can die" mode): the pet becomes a ghost."""
         self.needs.die()
         self.window.let_go()                  # a ghost slips out of your hand
         self.save()
         self.window.think_now()
-        log.info("Byte died of neglect and is now a ghost")
+        log.info("The pet died of neglect and is now a ghost")
 
     def revive(self) -> None:
-        """Bring a ghost Byte back (with low stats)."""
+        """Bring a ghost pet back (with low stats)."""
         if not self.needs.ghost:
             return
         self.needs.revive(time.time())
@@ -231,7 +231,7 @@ class Pet(QObject):
         self.refresh_mood()
         self.window.think_now()
         self.window.hop()
-        log.info("Byte was revived")
+        log.info("The pet was revived")
 
     def show_stats(self) -> None:
         self.panel.show_near(self.window.frameGeometry())

@@ -1,4 +1,4 @@
-"""A small speech bubble that floats above Byte. Click-through, never takes focus."""
+"""A small speech bubble that floats above the pet. Click-through, never takes focus."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QRect, QRectF, Qt
@@ -51,7 +51,7 @@ class SpeechBubble(QWidget):
         self.show()
 
     def follow(self, anchor: QRect) -> None:
-        """Keep the bubble centred above `anchor` (Byte's window rect)."""
+        """Keep the bubble centred above `anchor` (the pet's window rect)."""
         self._anchor = QRect(anchor)
         if self._text:
             self._reposition()

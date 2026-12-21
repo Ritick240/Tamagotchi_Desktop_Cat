@@ -2,12 +2,12 @@
 
 - dance:        about once a day at a random moment while you're active; when a tray timer
                 you set finishes. (Dancing to music is the brain's own decision.)
-- friend visit: Pixie drops by once or twice a day (setting "Friend visits"). Byte waits for
-                her, both wave, she leaves; Byte gets happier.
+- friend visit: Byte drops by once or twice a day (setting "Friend visits"). The pet waits,
+                both wave, Byte leaves; the pet gets happier.
 - ghost:        "Pet can die" mode (off by default): food and happiness at 0 for a whole day ->
-                Byte becomes a ghost and floats around; "Revive" brings him back.
-- coffee break: you've been active for 90 minutes -> Byte sips coffee and asks "Coffee break?"
-- debug menu:   Shift + right-click on Byte triggers any of these (and any animation) at once.
+                the pet becomes a ghost and floats around; "Revive" brings him back.
+- coffee break: you've been active for 90 minutes -> the pet sips coffee and asks "Coffee break?"
+- debug menu:   Shift + right-click on the pet triggers any of these (and any animation) at once.
 
 `RandomTimer` is the pure scheduling part.
 """
@@ -80,7 +80,7 @@ class Surprises(QObject):
         self._dance_timer = RandomTimer(DANCE_FIRST_S, DANCE_EVERY_S, now)
 
         self.friend = FriendWindow(lambda: self.window.sheet)
-        self.friend.byte_x = lambda: self.window.body.x
+        self.friend.pet_x = lambda: self.window.body.x
         self.friend.on_phase = self._friend_phase
 
         self._user_timer = QTimer(self)
@@ -122,7 +122,7 @@ class Surprises(QObject):
                 self._friend_timer.postpone(now)
 
     def _good_moment(self) -> bool:
-        """You're around, Byte is visible and just pottering about (nothing more important)."""
+        """You're around, the pet is visible and just pottering about (nothing more important)."""
         return (self.window.isVisible() and self._idle() < ACTIVE_IDLE_S
                 and self.window.current_priority >= Priority.SAD)
 
@@ -144,7 +144,7 @@ class Surprises(QObject):
 
     def friend_visit(self) -> bool:
         if not self.can_visit():
-            log.info("Pixie can't visit right now")
+            log.info("the friend can't visit right now")
             return False
         b = self.window.body
         screen = World.screen_at(int(b.x), int(b.y) - 10)
@@ -167,7 +167,7 @@ class Surprises(QObject):
         self.window.think_now()
 
     def end_friend_visit(self) -> None:
-        """Send the visitor home at once (Byte hidden, became a ghost, character switched)."""
+        """Send the visitor home at once (the pet was hidden or became a ghost)."""
         if self.friend.active:
             self.friend.stop()
             self._set_visit("")

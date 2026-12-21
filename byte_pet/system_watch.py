@@ -1,7 +1,7 @@
 """Samples the system (idle time, CPU, battery, clock, full-screen apps, audio level) once a
 second and turns `Awareness` verdicts into pet behaviour, do-not-disturb and auto-hiding.
 
-Full screen: Byte hides, unless a video is playing and "Watch with me" is on: then he sits
+Full screen: the pet hides, unless a video is playing and "Watch with me" is on: then he sits
 small and semi-transparent in the corner with popcorn (`PetWindow.set_watch_mode`).
 
 Costs: GetLastInputInfo + one foreground-window check per second, the output peak meter once a
@@ -47,7 +47,7 @@ class SystemWatcher(QObject):
         self.on_back: Callable[[], None] = lambda: None
         self.on_coffee_due: Callable[[], None] = lambda: None
         self.audio = AudioMeter()
-        self._watching = False         # Byte is in watch mode
+        self._watching = False         # the pet is in watch mode
         self._was_fullscreen = False
         self._auto_hidden = False
         self._next_cpu = 0.0
@@ -116,7 +116,7 @@ class SystemWatcher(QObject):
         a, w = self.awareness, self.window
         want_watch = a.watching and self.settings.act_watching
         fs_started = a.fullscreen and not self._was_fullscreen   # edges only: if you show
-        self._was_fullscreen = a.fullscreen                      # Byte yourself, he stays
+        self._was_fullscreen = a.fullscreen                      # the pet yourself, he stays
         if self._watching and not want_watch:
             self._watching = False
             w.set_watch_mode(False)
@@ -141,7 +141,7 @@ class SystemWatcher(QObject):
             w.show()
 
     def forget_auto_hide(self) -> None:
-        """You asked for Byte explicitly: don't re-show or re-hide him for the current app."""
+        """You asked for the pet explicitly: don't re-show or re-hide him for the current app."""
         self._auto_hidden = False
 
     # -- do not disturb -----------------------------------------------------------------

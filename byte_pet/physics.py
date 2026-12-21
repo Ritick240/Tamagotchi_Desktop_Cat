@@ -1,4 +1,4 @@
-"""Byte's body: position, velocity, gravity, landing. Pure Python (no Qt, no Win32).
+"""The pet's body: position, velocity, gravity, landing. Pure Python (no Qt, no Win32).
 
 Coordinates are logical desktop pixels. The body's position is its *feet point*: x = horizontal
 centre of the sprite, y = the ground line the feet rest on (sprite row `ground_y`).
@@ -20,7 +20,7 @@ HOP_SPEED = 430.0         # upward speed of the happy hop
 
 @dataclass(frozen=True)
 class Surface:
-    """A horizontal line Byte can stand on: feet y = `y`, feet x within [left, right]."""
+    """A horizontal line the pet can stand on: feet y = `y`, feet x within [left, right]."""
     left: float
     right: float
     y: float
