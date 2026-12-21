@@ -1,4 +1,4 @@
-"""Settings dialog: character, frame rate, size, walk speed, sounds, do-not-disturb schedule, port,
+"""Settings dialog: frame rate, size, walk speed, sounds, do-not-disturb schedule, pet chat,
 start with Windows, and resetting the pet. OK applies everything live and saves it."""
 from __future__ import annotations
 
@@ -14,11 +14,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QVBoxLayout, QWidget)
 
 from .pet_chat import code_ok, new_code
-from .settings import CHARACTERS, SPEED_RANGE, VALID_FPS, VALID_SCALES, Settings
+from .settings import FRIEND_NAME, PET_NAME, SPEED_RANGE, VALID_FPS, VALID_SCALES, Settings
 
 SCALE_LABELS = {1.0: "Small (1×)", 1.5: "Medium (1.5×)", 2.0: "Large (2×)"}
-CHARACTER_LABELS = {"miso": "Miso, an orange tabby cat (Byte visits)",
-                    "byte": "Byte, a little robot (Pixie the cat visits)"}
 # (setting, label, tooltip) for the Behaviours grid; {pet} / {friend} are filled in
 BEHAVIOURS = (
     ("act_coffee", "Coffee breaks", "After 90 active minutes {pet} sips coffee and suggests a break."),
@@ -43,16 +41,9 @@ class SettingsDialog(QDialog):
     def __init__(self, settings: Settings, start_with_windows: bool,
                  reset_pet: Callable[[], None], parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Byte settings")
+        self.setWindowTitle(f"{PET_NAME} settings")
         self._settings = settings
         self._reset_pet = reset_pet
-
-        self.character = QComboBox()
-        for key in CHARACTERS:
-            self.character.addItem(CHARACTER_LABELS.get(key, CHARACTERS[key][0]), key)
-        self.character.setCurrentIndex(list(CHARACTERS).index(settings.character))
-        self.character.setToolTip("Who lives on your desktop. Needs, age and stage carry over "
-                                  "when you switch.")
 
         self.fps = QComboBox()
         for f in VALID_FPS:
@@ -94,7 +85,7 @@ class SettingsDialog(QDialog):
         for i, (name, label, tip) in enumerate(BEHAVIOURS):
             box = QCheckBox(label)
             box.setChecked(bool(getattr(settings, name)))
-            box.setToolTip(tip.format(pet=settings.pet_name, friend=settings.friend_name))
+            box.setToolTip(tip.format(pet=PET_NAME, friend=FRIEND_NAME))
             self.behaviours[name] = box
             behaviour_grid.addWidget(box, i // 3, i % 3)
 
@@ -114,11 +105,8 @@ class SettingsDialog(QDialog):
         marks_row.addStretch(1)
         self.behaviours["act_scratch"].toggled.connect(self._sync_enabled)
 
-        self.port = QSpinBox()
-        self.port.setRange(1024, 65535)
-        self.port.setValue(settings.port)
 
-        self.autostart = QCheckBox("Start Byte when I sign in to Windows")
+        self.autostart = QCheckBox(f"Start {PET_NAME} when I sign in to Windows")
         self.autostart.setChecked(start_with_windows)
 
         self.chat = QCheckBox("Let my pet chat with a friend's pet (over the internet)")
@@ -145,13 +133,12 @@ class SettingsDialog(QDialog):
         reset.clicked.connect(self._confirm_reset)
 
         form = QFormLayout()
-        form.addRow("Character:", self.character)
         form.addRow("Frame rate:", self.fps)
         form.addRow("Size:", self.scale)
         form.addRow("Walk speed:", self.speed)
         form.addRow("Sounds:", self.sounds)
         form.addRow("Do not disturb:", dnd_row)
-        dnd_note = QLabel("While on: no toasts or sounds, and Byte won't walk to your windows. "
+        dnd_note = QLabel("While on: no toasts or sounds. "
                           "It also turns on by itself while a full-screen app is in front.")
         dnd_note.setWordWrap(True)
         dnd_note.setStyleSheet("color: palette(placeholder-text);")
@@ -174,7 +161,6 @@ class SettingsDialog(QDialog):
         chat_note.setWordWrap(True)
         chat_note.setStyleSheet("color: palette(placeholder-text);")
         form.addRow("", chat_note)
-        form.addRow("Claude Code port:", self.port)
         form.addRow("Startup:", self.autostart)
         form.addRow("Pet:", reset)
 
@@ -201,7 +187,6 @@ class SettingsDialog(QDialog):
     def values(self) -> Settings:
         return replace(
             self._settings,
-            character=str(self.character.currentData()),
             fps_set=int(self.fps.currentData()),
             scale=float(self.scale.currentData()),
             walk_speed=float(self.speed.value()),
@@ -209,7 +194,6 @@ class SettingsDialog(QDialog):
             dnd_schedule=self.dnd_schedule.isChecked(),
             dnd_start=self.dnd_start.time().toString("HH:mm"),
             dnd_end=self.dnd_end.time().toString("HH:mm"),
-            port=int(self.port.value()),
             scratch_marks_s=int(self.marks_s.value()),
             scratch_max_marks=int(self.marks_max.value()),
             chat_enabled=self.chat.isChecked(),
@@ -230,8 +214,8 @@ class SettingsDialog(QDialog):
 
     def _confirm_reset(self) -> None:
         answer = QMessageBox.question(
-            self, f"Reset {self._settings.pet_name}?",
-            f"Start over with a brand-new baby {self._settings.pet_name}? "
+            self, f"Reset {PET_NAME}?",
+            f"Start over with a brand-new baby {PET_NAME}? "
             "His age, stage and needs are lost.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)

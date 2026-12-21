@@ -11,7 +11,7 @@ from .sprite import resource_path
 
 log = logging.getLogger(__name__)
 
-NAMES = ("boop", "eat", "alert", "done", "hello")
+NAMES = ("boop", "eat", "done", "hello")
 MIN_GAP_S = 0.15          # don't machine-gun blips
 
 

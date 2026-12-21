@@ -1,10 +1,7 @@
 # PyInstaller spec for ByteBuddy.exe.  Build:  venv\Scripts\pyinstaller ByteBuddy.spec --noconfirm
 #
 # One-folder build (dist\ByteBuddy\ByteBuddy.exe + _internal\). A one-file build would unpack
-# ~100 MB of Qt on every launch, and the exe also serves as Claude Code's status line command,
-# which runs after every response, so start-up time matters.
-# Windowed (no console). `ByteBuddy.exe --statusline` still reads stdin and writes stdout
-# through the pipes Claude Code passes it.
+# ~100 MB of Qt on every launch. Windowed (no console).
 import re
 from pathlib import Path
 
@@ -26,7 +23,7 @@ version_info = VSVersionInfo(
                       OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
     kids=[
         StringFileInfo([StringTable("040904B0", [
-            StringStruct("FileDescription", "Byte desktop pet"),
+            StringStruct("FileDescription", "ByteBuddy desktop pet (Miso)"),
             StringStruct("FileVersion", VERSION),
             StringStruct("InternalName", "ByteBuddy"),
             StringStruct("OriginalFilename", "ByteBuddy.exe"),
@@ -41,13 +38,10 @@ datas = [
     ("assets/sprites", "assets/sprites"),
     ("assets/icons", "assets/icons"),
     ("assets/sounds", "assets/sounds"),
-    ("integrations", "integrations"),
 ]
 
 hiddenimports = (
-    # integrations/byte_statusline.py is run with runpy, so its imports aren't seen statically
-    ["urllib.request", "shutil", "subprocess", "json"]
-    + collect_submodules("windows_toasts")
+    collect_submodules("windows_toasts")
     + collect_submodules("winrt")
     + collect_submodules("pycaw")       # audio level (music / watch-with-me)
     + collect_submodules("cryptography.hazmat.primitives.ciphers")   # pet chat (AES-GCM)

@@ -189,9 +189,9 @@ class Awareness:
         return []
 
 
-def is_bored(idle_s: float, claude_quiet_s: float) -> bool:
-    """No input from you and no Claude Code activity for BORED_AFTER_S."""
-    return idle_s >= BORED_AFTER_S and claude_quiet_s >= BORED_AFTER_S
+def is_bored(idle_s: float) -> bool:
+    """No input from you for BORED_AFTER_S."""
+    return idle_s >= BORED_AFTER_S
 
 
 def dnd_active(manual: bool, schedule_on: bool, start_min: int, end_min: int,

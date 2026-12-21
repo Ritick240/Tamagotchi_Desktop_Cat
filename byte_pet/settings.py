@@ -14,8 +14,8 @@ from .awareness import parse_hhmm
 
 log = logging.getLogger(__name__)
 
-# sprite folder -> (pet's name, name of the friend who visits; the friend is drawn in the same set)
-CHARACTERS = {"miso": ("Miso", "Byte"), "byte": ("Byte", "Pixie")}
+PET_NAME = "Miso"        # the pet (an orange tabby cat)
+FRIEND_NAME = "Byte"     # the little robot who visits now and then (drawn in Miso's sprite set)
 VALID_FPS = (30, 60)
 VALID_SCALES = (1.0, 1.5, 2.0)
 SPEED_RANGE = (10.0, 200.0)
@@ -25,11 +25,9 @@ SETTINGS_VERSION = 1
 
 @dataclass
 class Settings:
-    character: str = "miso"    # which pet: a key of CHARACTERS
     fps_set: int = 30          # which sprite set to use: 30 or 60
     scale: float = 1.0         # render scale: 1, 1.5 or 2 (nearest-neighbour)
     walk_speed: float = 40.0   # logical px per second
-    port: int = 47770          # localhost port for Claude Code events
     sounds: bool = False       # short blips; muted by default
     dnd: bool = False          # do-not-disturb, toggled by hand
     dnd_schedule: bool = False # do-not-disturb every day between dnd_start and dnd_end
@@ -56,16 +54,12 @@ class Settings:
     chat_code: str = field(default="", repr=False)   # shared secret: never logged
 
     def validate(self) -> None:
-        if self.character not in CHARACTERS:
-            raise ValueError(f"character must be one of {tuple(CHARACTERS)}, got {self.character!r}")
         if self.fps_set not in VALID_FPS:
             raise ValueError(f"fps_set must be one of {VALID_FPS}, got {self.fps_set}")
         if self.scale not in VALID_SCALES:
             raise ValueError(f"scale must be one of {VALID_SCALES}, got {self.scale}")
         if not SPEED_RANGE[0] <= self.walk_speed <= SPEED_RANGE[1]:
             raise ValueError(f"walk_speed must be within {SPEED_RANGE}")
-        if not 1024 <= self.port <= 65535:
-            raise ValueError("port must be between 1024 and 65535")
         for name in BOOL_FIELDS:
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be true or false")
@@ -81,15 +75,6 @@ class Settings:
             raise ValueError("chat_code must be text")
 
     @property
-    def pet_name(self) -> str:
-        return CHARACTERS[self.character][0]
-
-    @property
-    def friend_name(self) -> str:
-        """Who visits now and then."""
-        return CHARACTERS[self.character][1]
-
-    @property
     def dnd_minutes(self) -> tuple[int, int]:
         return parse_hhmm(self.dnd_start), parse_hhmm(self.dnd_end)
 
@@ -100,14 +85,12 @@ BOOL_FIELDS = tuple(f.name for f in fields(Settings) if f.type in (bool, "bool")
 
 def parse_args(argv: list[str] | None = None) -> dict:
     """Command-line overrides (only the flags actually given) for this run."""
-    p = argparse.ArgumentParser(prog="byte_pet", description="Byte, a desktop pet")
-    p.add_argument("--character", choices=tuple(CHARACTERS), help="which pet")
+    p = argparse.ArgumentParser(prog="byte_pet", description="ByteBuddy: Miso, a desktop pet cat")
     p.add_argument("--fps", type=int, choices=VALID_FPS, help="sprite set fps")
     p.add_argument("--scale", type=float, choices=VALID_SCALES, help="render scale")
     p.add_argument("--speed", type=float, help="walk speed in px/s")
-    p.add_argument("--port", type=int, help="localhost port for Claude Code events")
     a = p.parse_args(argv)
-    given = {"character": a.character, "fps_set": a.fps, "scale": a.scale, "walk_speed": a.speed, "port": a.port}
+    given = {"fps_set": a.fps, "scale": a.scale, "walk_speed": a.speed}
     return {k: v for k, v in given.items() if v is not None}
 
 

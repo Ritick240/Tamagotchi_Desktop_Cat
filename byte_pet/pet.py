@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QMenu
 from .needs import FULL_AT, PLAY_MIN_ENERGY, Needs, is_sad
 from .notify import Notifier
 from .pet_window import PetWindow
-from .settings import atomic_write_json, read_json
+from .settings import PET_NAME, atomic_write_json, read_json
 from .sounds import Sounds
 from .stats_panel import StatsPanel
 
@@ -39,14 +39,13 @@ class Pet(QObject):
         self.notifier = notifier
         self.sounds = sounds or Sounds(enabled=False)
         self.menu_extras = None            # callable(menu): more items for the right-click menu
-        self._napping = False              # put to sleep by Byte himself because you went away
+        self._napping = False              # napping because you went away
         self._last_interaction = time.monotonic()   # feed / play / click (app running time)
         self.state_path = state_path
         self.needs = self._load()
         window.needs = self.needs
         self.panel = StatsPanel(lambda: self.needs, lambda: self.sad, lambda: self.name)
         self._last_pat = -1e18
-        self.on_click_hooks: list = []     # callables returning True if they handled the click
 
         window.clicked.connect(self.on_clicked)
         window.double_clicked.connect(self.show_stats)
@@ -65,7 +64,7 @@ class Pet(QObject):
     @property
     def name(self) -> str:
         """The pet's name (follows the Character setting)."""
-        return self.window.settings.pet_name
+        return PET_NAME
 
     # -- persistence ------------------------------------------------------------------
     def _load(self) -> Needs:
@@ -168,9 +167,6 @@ class Pet(QObject):
 
     def on_clicked(self) -> None:
         self._interacted(cheer=False)
-        for hook in self.on_click_hooks:
-            if hook():
-                return
         now = time.time()
         if self.needs.asleep:
             self._napping = False

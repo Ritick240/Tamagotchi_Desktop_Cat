@@ -230,9 +230,8 @@ def test_watching_needs_fullscreen_audio_and_a_media_app():
 
 
 def test_bored():
-    assert is_bored(BORED_AFTER_S, BORED_AFTER_S)
-    assert not is_bored(BORED_AFTER_S - 1, 1e9)
-    assert not is_bored(1e9, BORED_AFTER_S - 1)
+    assert is_bored(BORED_AFTER_S)
+    assert not is_bored(BORED_AFTER_S - 1)
 
 
 def test_quiet_scene_keeps_watching_but_a_long_pause_ends_it():

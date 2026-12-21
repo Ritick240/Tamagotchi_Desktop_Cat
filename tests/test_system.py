@@ -162,7 +162,7 @@ def test_second_launch_shows_a_hidden_pet(qapp, tmp_path, monkeypatch):
     from byte_pet.main import ByteApp
     from byte_pet.settings import Settings
 
-    b = ByteApp(qapp, Settings(port=47790))
+    b = ByteApp(qapp, Settings())
     try:
         b.window.place_on_ground()
         b.window.hide()
@@ -170,7 +170,8 @@ def test_second_launch_shows_a_hidden_pet(qapp, tmp_path, monkeypatch):
         assert b.window.isVisible()
     finally:
         b.window.hide()
-        b.claude.stop()
+        b.speech.stop()
+        b.chat.stop()
 
 
 def test_logging_writes_file_and_catches_uncaught(tmp_path):
@@ -223,31 +224,6 @@ def test_log_rotation(tmp_path):
             h.close()
         for h in old:
             root.addHandler(h)
-
-
-def test_statusline_mode_does_not_load_qt(tmp_path):
-    import json as _json
-    import subprocess
-    import sys
-
-    code = ("import sys; from byte_pet.cli import run; rc = run(['--statusline']); "
-            "sys.stderr.write('QT' if any(m.startswith('PySide6') for m in sys.modules) else 'NOQT'); "
-            "sys.exit(rc)")
-    payload = _json.dumps({"model": {"display_name": "Opus"}, "context_window": {"used_percentage": 7}})
-    r = subprocess.run([sys.executable, "-c", code], input=payload.encode(), capture_output=True,
-                       cwd=str(autostart.Path(autostart.__file__).resolve().parent.parent),
-                       env={**__import__("os").environ, "BYTEBUDDY_HOME": str(tmp_path)}, timeout=20)
-    assert r.returncode == 0
-    assert r.stdout.decode("utf-8").strip() == "Opus · ctx 7%"
-    assert r.stderr.decode().endswith("NOQT")
-
-
-def test_exe_statusline_command():
-    from byte_pet.claude_setup import exe_statusline_command
-
-    assert exe_statusline_command(r"C:\Apps\ByteBuddy\ByteBuddy.exe") == \
-        '"C:/Apps/ByteBuddy/ByteBuddy.exe" --statusline'
-    assert exe_statusline_command("b.exe", existing="my.sh") == "\"b.exe\" --statusline --chain 'my.sh'"
 
 
 def test_version_is_numeric_for_the_exe_resource():
@@ -310,3 +286,12 @@ def test_animation_speed_follows_the_brain(qapp):
     w._last_tick = _time.monotonic() - 0.1
     w._tick_inner()
     assert 140 <= w._anim_ms <= 200                      # ~0.1 s at 1.5x
+
+
+def test_old_statusline_flag_exits_quietly_without_starting_the_pet():
+    import sys
+
+    from byte_pet.cli import run
+    before = set(sys.modules)
+    assert run(["--statusline"]) == 0
+    assert "byte_pet.main" not in set(sys.modules) - before

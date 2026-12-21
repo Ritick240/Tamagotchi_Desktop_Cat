@@ -18,8 +18,7 @@ OUT = Path(__file__).resolve().parent.parent / "assets" / "sounds"
 SOUNDS: dict[str, list[tuple[float, float, float]]] = {
     "boop": [(520, 780, 0.07)],                                   # click / hop
     "eat": [(420, 380, 0.06), (0, 0, 0.03), (440, 400, 0.06)],    # nom nom
-    "alert": [(880, 880, 0.09), (0, 0, 0.04), (1175, 1175, 0.12)],  # Claude needs you
-    "done": [(660, 660, 0.06), (880, 880, 0.06), (1320, 1320, 0.1)],  # Claude finished
+    "done": [(660, 660, 0.06), (880, 880, 0.06), (1320, 1320, 0.1)],  # timer done
     "hello": [(600, 900, 0.08), (900, 750, 0.08)],                # welcome back
 }
 

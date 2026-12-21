@@ -15,7 +15,7 @@ class Notifier:
         self.enabled = True
         try:
             from windows_toasts import WindowsToaster
-            self._toaster = WindowsToaster("Byte")
+            self._toaster = WindowsToaster("ByteBuddy")
         except Exception:  # missing package / WinRT unavailable
             log.info("windows-toasts unavailable; using tray balloons", exc_info=True)
             self._toaster = None

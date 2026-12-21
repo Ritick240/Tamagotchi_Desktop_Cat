@@ -117,9 +117,8 @@ def test_settles_idle_after_landing():
 
 def test_priority_order_matches_design():
     order = [p.name for p in sorted(Priority)]
-    assert order == ["GHOST", "DRAG", "FALL", "DEBUG", "STARTLED", "CLAUDE_WAITING", "CELEBRATE",
-                     "CLAUDE_THINKING", "CLAUDE_READING", "LIMIT_SLEEP", "USER_SLEEP",
-                     "FRIEND_VISIT", "CONTEXT_FULL", "EAT", "TIRED", "PLAY", "WATCHING", "TYPING",
+    assert order == ["GHOST", "DRAG", "FALL", "DEBUG", "STARTLED", "CELEBRATE", "USER_SLEEP",
+                     "FRIEND_VISIT", "EAT", "TIRED", "PLAY", "WATCHING", "TYPING",
                      "MUSIC", "CURIOUS", "SAD", "COFFEE", "BORED", "ACTIVITY", "WANDER"]
 
 
@@ -202,14 +201,6 @@ def test_napping_while_away_sleeps():
     assert o.anim == "sleep" and o.priority == Priority.USER_SLEEP
 
 
-def test_claude_still_beats_a_nap():
-    b = Brain(40, random.Random(1))
-    o = b.update(BrainInputs(napping=True, claude_waiting=True), 0.0)
-    assert o.anim == "waiting"
-    o = b.update(BrainInputs(napping=True, claude_thinking=True), 1.0)
-    assert o.anim == "thinking"
-
-
 @pytest.mark.parametrize("field", ["sweaty", "low_battery"])
 def test_hot_cpu_or_low_battery_makes_him_tired(field):
     b = Brain(40, random.Random(1))
@@ -252,11 +243,10 @@ def test_feeding_a_tired_byte_shows_him_eating():
     assert b.update(BrainInputs(energy=90, sweaty=True), 3.2).anim == "tired"
 
 
-def test_claude_and_sleep_still_beat_eating():
+def test_sleep_still_beats_eating():
     b = Brain(40, random.Random(1))
     b.start_eat(0.0, 2.0)
-    assert b.update(BrainInputs(claude_thinking=True), 0.5).anim == "thinking"
-    assert b.update(BrainInputs(limit_sleep=True), 0.6).anim == "sleep"
+    assert b.update(BrainInputs(napping=True), 0.6).anim == "sleep"
 
 
 # -- typing mimic and sad ------------------------------------------------------------------
@@ -270,7 +260,6 @@ def test_typing_sits_and_types_at_your_pace():
 def test_typing_priority():
     b = Brain(40, random.Random(1))
     assert b.update(BrainInputs(typing=True, energy=10), 0.0).anim == "tired"
-    assert b.update(BrainInputs(typing=True, claude_thinking=True), 0.1).anim == "thinking"
     b.start_eat(0.2, 2.0)
     assert b.update(BrainInputs(typing=True), 0.3).anim == "eat"
     assert b.update(BrainInputs(typing=True, sad=True, happiness=10), 3.0).anim == "typing"
@@ -311,14 +300,8 @@ def test_sad_never_hops_for_joy(monkeypatch):
 # -- new expressions -------------------------------------------------------------------------
 LADDER = [  # (inputs that switch a state on, expected animation), highest priority first
     (dict(ghost=True), "ghost"),
-    (dict(claude_waiting=True), "waiting"),
-    (dict(claude_celebrate=True), "celebrate"),
-    (dict(claude_thinking=True), "thinking"),
-    (dict(claude_reading=True), "reading"),
-    (dict(limit_sleep=True), "sleep"),
     (dict(napping=True), "sleep"),
     (dict(friend_visit="greet"), "greet"),
-    (dict(context_full=True), "context_full"),
     (dict(energy=10), "tired"),
     (dict(watching=True), "watching"),
     (dict(typing=True), "typing"),
@@ -342,19 +325,19 @@ def test_each_state_beats_everything_below_it(level):
     assert o.anim == LADDER[level][1]
 
 
-def test_startled_is_a_one_shot_above_claude():
+def test_startled_is_a_one_shot_above_sleep():
     b = Brain(40, random.Random(1))
     b.start_startled(0.0, 0.8)
-    assert b.update(BrainInputs(claude_waiting=True), 0.5).anim == "startled"
-    assert b.update(BrainInputs(claude_waiting=True), 0.9).anim == "waiting"
+    assert b.update(BrainInputs(napping=True), 0.5).anim == "startled"
+    assert b.update(BrainInputs(napping=True), 0.9).anim == "sleep"
     assert b.update(BrainInputs(dragging=True), 0.1).anim == "drag"
 
 
 def test_debug_force_shows_any_animation_for_a_while():
     b = Brain(40, random.Random(1))
     b.force("ghost", 0.0, 3.0)
-    assert b.update(BrainInputs(claude_thinking=True), 1.0).anim == "ghost"
-    assert b.update(BrainInputs(claude_thinking=True), 3.1).anim == "thinking"
+    assert b.update(BrainInputs(typing=True), 1.0).anim == "ghost"
+    assert b.update(BrainInputs(typing=True), 3.1).anim == "typing"
 
 
 def test_dance_and_coffee_break_are_timed():
@@ -427,7 +410,7 @@ def test_a_ghost_ignores_everything_else():
     b.start_dance(0.0, 10.0)
     b.start_play(0.0)
     b.force("celebrate", 0.0, 5.0)
-    o = b.update(BrainInputs(ghost=True, dragging=True, airborne=True, claude_waiting=True,
+    o = b.update(BrainInputs(ghost=True, dragging=True, airborne=True,
                              asleep=True, napping=True, typing=True, music=True,
                              cursor_near=True, bored=True), 0.1)
     assert o.anim == "ghost" and o.priority == Priority.GHOST and not o.hop

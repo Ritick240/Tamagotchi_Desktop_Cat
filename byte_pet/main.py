@@ -1,8 +1,8 @@
-"""Starts the pet: `python -m byte_pet [--fps 30|60] [--scale 1|1.5|2] [--speed PX_PER_S] [--port N]`.
+"""Starts the pet: `python -m byte_pet [--fps 30|60] [--scale 1|1.5|2] [--speed PX_PER_S]`.
 
 Saved settings live in %APPDATA%\\ByteBuddy\\settings.json; command-line flags override them
-for this run. Only one Byte runs per user session: a second launch asks the first to show
-himself and exits. Logs go to %APPDATA%\\ByteBuddy\\logs."""
+for this run. Only one pet runs per user session: a second launch asks the first to show
+itself and exits. Logs go to %APPDATA%\\ByteBuddy\\logs."""
 from __future__ import annotations
 
 import logging
@@ -19,8 +19,6 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QMes
 from . import __version__, autostart
 from . import world as win
 from .brain import Brain
-from .claude_bridge import ClaudeBridge
-from .claude_setup import SetupDialog
 from .logs import route_qt_messages, setup_logging
 from .notify import Notifier
 from .pet import Pet
@@ -28,10 +26,11 @@ from .overlay import assert_topmost
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat
 from .pet_window import PetWindow
-from .settings import CHARACTERS, SETTINGS_FILE, Settings, app_data_dir, load_settings, parse_args, save_settings
+from .settings import PET_NAME, SETTINGS_FILE, Settings, app_data_dir, load_settings, parse_args, save_settings
 from .settings_dialog import SettingsDialog
 from .single_instance import SingleInstance
 from .sounds import Sounds
+from .speech import PetSpeech
 from .system_watch import SystemWatcher
 from .tray import Tray
 from .surprises import Surprises
@@ -45,7 +44,7 @@ SHOW_POLL_MS = 500     # how often to check whether a second launch asked us to 
 
 
 class ByteApp(QObject):
-    """Builds Byte's parts and connects them; owns the current Settings."""
+    """Builds the pet's parts and connects them; owns the current Settings."""
 
     def __init__(self, app: QApplication, settings: Settings) -> None:
         super().__init__(app)
@@ -60,19 +59,15 @@ class ByteApp(QObject):
         self.notifier = Notifier(fallback=self.tray.message)
         self.sounds = Sounds(enabled=settings.sounds)
         self.pet = Pet(self.window, self.notifier, self.app_dir / "state.json", self.sounds, parent=app)
-        self.claude = ClaudeBridge(self.window, self.notifier, self.app_dir, settings.port,
-                                   self.sounds, parent=app)
-        self.claude.wake_pet = self.pet.wake
-        self.pet.on_click_hooks.append(self.claude.on_pet_clicked)
+        self.speech = PetSpeech(self.window, parent=app)
         self.watcher = SystemWatcher(self.window, settings, parent=app)
         self.watcher.on_away = self.pet.nap
         self.watcher.on_back = self.pet.welcome_back
         self.watcher.dnd_changed.connect(self._apply_dnd)
         self.typing = TypingWatch(self.window, parent=app)
-        self.surprises = Surprises(self.pet, self.claude, settings, win.seconds_since_input,
+        self.surprises = Surprises(self.pet, self.speech, settings, win.seconds_since_input,
                                    parent=app)
         self.watcher.on_coffee_due = self.surprises.coffee_break
-        self.watcher.claude_quiet_s = lambda: self.claude.claude_quiet_s
         self.window.debug_menu_requested.connect(self.surprises.show_debug_menu)
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)
@@ -85,15 +80,15 @@ class ByteApp(QObject):
         self.tray.set_actions(self._fill_tray)
         self.pet.menu_extras = self._fill_extras
         app.aboutToQuit.connect(self.pet.save)
-        app.aboutToQuit.connect(self.claude.stop)
+        app.aboutToQuit.connect(self.speech.stop)
         app.aboutToQuit.connect(lambda: self.typing.set_enabled(False))
         app.aboutToQuit.connect(self.surprises.friend.stop)
         app.aboutToQuit.connect(self.chat.stop)
         app.aboutToQuit.connect(self.scratch_marks.clear)
 
     def show_pet(self) -> None:
-        """Another launch of Byte asked us to show up."""
-        log.info("another launch asked Byte to show himself")
+        """Another launch asked us to show up."""
+        log.info("another launch asked the pet to show itself")
         self.watcher.forget_auto_hide()
         w = self.window
         if not w.isVisible():
@@ -113,9 +108,7 @@ class ByteApp(QObject):
         self.window.show()
         self.tray.show()
         self.typing.set_enabled(self.settings.typing_detection)
-        self.watcher.start()       # may hide Byte at once if a full-screen app is in front
-        if self.claude.server.error:
-            self.notifier.toast("Byte can't hear Claude Code", self.claude.status_text)
+        self.watcher.start()       # may hide the pet at once if a full-screen app is in front
         return self.app.exec()
 
     # -- menus --------------------------------------------------------------------------
@@ -135,14 +128,7 @@ class ByteApp(QObject):
     def _fill_tray(self, menu: QMenu) -> None:
         self.pet.fill_menu(menu)
         menu.addSeparator()
-        chars = menu.addMenu("Character")
-        for key, (name, _friend) in CHARACTERS.items():
-            act = chars.addAction(name)
-            act.setCheckable(True)
-            act.setChecked(key == self.settings.character)
-            act.triggered.connect(lambda _=False, k=key: self.set_character(k))
         self._fill_extras(menu)
-        menu.addAction("Set up Claude Code integration…").triggered.connect(self.open_setup)
 
     def _show_dialog(self, key: str, dlg) -> None:
         old = self._dialogs.get(key)
@@ -154,9 +140,6 @@ class ByteApp(QObject):
         dlg.show()
         dlg.raise_()
         dlg.activateWindow()
-
-    def open_setup(self) -> None:
-        self._show_dialog("setup", SetupDialog(self.app_dir, self.claude.status_text))
 
     def open_settings(self) -> None:
         old = self._dialogs.get("settings")
@@ -176,15 +159,7 @@ class ByteApp(QObject):
             log.exception("saving settings failed")
 
     def apply_settings(self, new: Settings, start_with_windows: bool) -> None:
-        old = self.settings
-        if new.port != old.port and not self.claude.set_port(new.port):
-            QMessageBox.warning(None, "Byte settings",
-                                f"Port {new.port} can't be used ({self.claude.last_port_error}). "
-                                f"Byte keeps listening on {old.port}.")
-            new = replace(new, port=old.port)
         self.settings = new
-        if new.character != old.character:
-            self.surprises.end_friend_visit()    # the visitor is drawn in the old character's set
         self.window.apply_settings(new)
         self.sounds.enabled = new.sounds
         self.typing.set_enabled(new.typing_detection)
@@ -200,12 +175,9 @@ class ByteApp(QObject):
             try:
                 autostart.set_enabled(start_with_windows)
             except OSError as e:
-                QMessageBox.warning(None, "Byte settings", f"Couldn't change the startup setting: {e}")
+                QMessageBox.warning(None, f"{PET_NAME} settings",
+                                    f"Couldn't change the startup setting: {e}")
         log.info("settings applied: %s", new)
-
-    def set_character(self, key: str) -> None:
-        if key != self.settings.character:
-            self.apply_settings(replace(self.settings, character=key), autostart.is_enabled())
 
     def _on_scratched(self, top_left) -> None:
         pix = self.window.sheet.overlays.get("scratch_marks")
@@ -219,13 +191,13 @@ class ByteApp(QObject):
     def _configure_chat(self) -> None:
         s = self.settings
         try:
-            self.chat.configure(s.chat_enabled, s.chat_code, s.chat_name or s.pet_name)
+            self.chat.configure(s.chat_enabled, s.chat_code, s.chat_name or PET_NAME)
         except Exception:
             log.exception("pet chat could not start")
 
     def send_chat_message(self) -> None:
         box = QInputDialog()
-        box.setWindowTitle(f"Message from {self.settings.pet_name}")
+        box.setWindowTitle(f"Message from {PET_NAME}")
         box.setLabelText(f"Message for your friend (up to {CHAT_MAX_TEXT} characters):")
         box.setTextValue("")
         line = box.findChild(QLineEdit)
@@ -233,15 +205,15 @@ class ByteApp(QObject):
             line.setMaxLength(CHAT_MAX_TEXT)
         if box.exec() and box.textValue().strip():
             if self.chat.send(box.textValue()):
-                self.claude.say_note("Sending… ✉️", 3)
+                self.speech.say_note("Sending… ✉️", 3)
 
     def _on_chat_sent(self, ok: bool) -> None:
-        self.claude.say_note("Sent ✓" if ok else "Couldn't send (offline?)", 3)
+        self.speech.say_note("Sent ✓" if ok else "Couldn't send (offline?)", 3)
 
     def _on_chat_message(self, name: str, text: str) -> None:
         w = self.window
         if w.isVisible() and not w.is_ghost:
-            self.claude.show_message(f"{name}: {text}", CHAT_SHOW_S)
+            self.speech.show_message(f"{name}: {text}", CHAT_SHOW_S)
             w.hop()
             w.brain.force("greet", time.monotonic(), 3.0)
         else:
@@ -258,11 +230,10 @@ class ByteApp(QObject):
     def _apply_dnd(self, on: bool) -> None:
         self.notifier.enabled = not on
         self.sounds.muted = on
-        self.claude.walk_to_windows = not on
         self._update_tooltip()
 
     def _update_tooltip(self) -> None:
-        name = self.settings.pet_name
+        name = PET_NAME
         self.tray.icon.setToolTip(f"{name} (do not disturb)" if self.watcher.dnd else name)
 
 

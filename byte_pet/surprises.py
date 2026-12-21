@@ -25,7 +25,7 @@ from .brain import Priority
 from .friend_window import FriendWindow
 from .needs import GHOST_AFTER_S
 from .physics import Mode
-from .settings import Settings
+from .settings import PET_NAME, Settings
 from .world import World
 
 log = logging.getLogger(__name__)
@@ -65,13 +65,13 @@ class RandomTimer:
 
 
 class Surprises(QObject):
-    def __init__(self, pet, bridge, settings: Settings, seconds_since_input: Callable[[], float],
+    def __init__(self, pet, speech, settings: Settings, seconds_since_input: Callable[[], float],
                  parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.pet = pet
         self.window = pet.window
         self.brain = pet.brain
-        self.bridge = bridge
+        self.speech = speech
         self.notifier = pet.notifier
         self._idle = seconds_since_input
         self.settings = settings          # replaced by ByteApp when settings change
@@ -176,13 +176,13 @@ class Surprises(QObject):
         self.brain.start_coffee_break(time.monotonic(), COFFEE_BREAK_S)
         self.window.think_now()
         if nudge:
-            self.bridge.say_note("Coffee break? ☕", COFFEE_BUBBLE_S)
+            self.speech.say_note("Coffee break? ☕", COFFEE_BUBBLE_S)
         log.info("coffee break")
 
     def make_ghost(self) -> None:
         self.end_friend_visit()
         self.pet.die()
-        self.notifier.toast(f"{self.settings.pet_name} became a ghost 👻",
+        self.notifier.toast(f"{PET_NAME} became a ghost 👻",
                             "He was neglected for a whole day. Revive him from the tray menu.")
 
     # -- tray timer ---------------------------------------------------------------------------
@@ -200,7 +200,7 @@ class Surprises(QObject):
         minutes, self._user_timer_minutes = self._user_timer_minutes, 0
         log.info("timer done (%d min)", minutes)
         self.dance()
-        self.bridge.say_note("Time's up! 🎉", TIMER_DANCE_S)
+        self.speech.say_note("Time's up! 🎉", TIMER_DANCE_S)
         self.pet.sounds.play("done")
         self.notifier.toast("Time's up!", f"Your {minutes}-minute timer finished.")
 
@@ -218,7 +218,7 @@ class Surprises(QObject):
     # -- debug menu (Shift + right-click) ------------------------------------------------------
     def show_debug_menu(self, pos: QPoint) -> None:
         menu = QMenu()
-        menu.addSection("Byte debug")
+        menu.addSection(f"{PET_NAME} debug")
         menu.addAction("Startled").triggered.connect(lambda: self.window.startle())
         menu.addAction("Dance").triggered.connect(lambda: self.dance())
         menu.addAction("Friend visit").triggered.connect(self.friend_visit)

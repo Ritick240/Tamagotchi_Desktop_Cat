@@ -1,2 +1,2 @@
-"""Byte: a Windows desktop pet that reacts to Claude Code."""
+"""ByteBuddy: Miso, a Windows desktop pet cat."""
 __version__ = "0.1.0"

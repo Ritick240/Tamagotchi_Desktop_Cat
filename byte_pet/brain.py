@@ -1,23 +1,18 @@
-"""Byte's behaviour state machine. Pure Python (no Qt) so it can be unit-tested deterministically.
+"""The pet's behaviour state machine. Pure Python (no Qt) so it can be unit-tested deterministically.
 
 Priorities (highest first):
-    ghost > drag > fall > debug > startled > claude_waiting > celebrate > claude_thinking
-    > claude_reading > limit_sleep > user_sleep > friend_visit > context_full > eat > tired > play
+    ghost > drag > fall > debug > startled > celebrate (hop) > user_sleep > friend_visit
+    > eat > tired > play
     > watching > typing > music/dance > curious/look > sad > coffee break > bored
     > idle activities (reading/coffee) > walk/idle
 - debug: an animation forced from the hidden debug menu (timed).
 - startled (one-shot): the cursor whizzed past or you clicked right next to Byte.
-- claude_waiting: a session needs you. Walks toward that session's window (if known), then
-  waves (`waiting`); bounces (repeated hops) once the wait is escalated.
-- celebrate: a Claude turn just finished (timed), or Byte is mid-hop.
-- claude_thinking: `thinking`.  claude_reading: Claude is reading files -> `reading`.
-- limit_sleep: 5-hour usage >= 95% -> `sleep`.
+- celebrate: mid-hop.
 - user_sleep: asleep (put to bed or collapsed), or napping while you're away.
 - ghost: "Pet can die" mode and Byte died of neglect: he only floats around as a ghost.
-  Nothing else reaches him (no Claude reactions, sleep, cursor, surprises); he can't be dragged.
+  Nothing else reaches him (sleep, cursor, surprises); he can't be dragged.
 - friend_visit: the pet's friend is visiting: the pet waits, then waves (`greet`).
-- context_full: a session's context is nearly full (until /compact).
-- eat (one-shot). tired: low energy, 5-hour usage >= 75%, a hot CPU or a low battery.
+- eat (one-shot). tired: low energy, a hot CPU or a low battery.
 - play: chase the cursor.  watching: a full-screen video is playing (with popcorn).
 - typing: you're typing steadily -> Byte sits and types along, tapping at your pace.
 - music: audio is playing -> headphones; when happy, sometimes `dance`. Dance is also
@@ -25,7 +20,7 @@ Priorities (highest first):
 - curious/look: the cursor is near -> look at it; lingering -> `curious`.
 - sad: unhappy or lonely -> `sad` instead of idling, walks less and slower, no joy hops.
 - coffee break: you've been at it for 90 minutes -> `coffee` (timed).
-- bored: no input from you and no Claude activity for a couple of minutes.
+- bored: no input from you for a couple of minutes.
 - scratch (one-shot, within bored): bored for two loops -> stands up and claws at the screen,
   then walks off pleased (the window leaves scratch marks behind). Cooldown 30 minutes.
 - idle activities: now and then Byte reads or sips coffee for a while.
@@ -48,26 +43,21 @@ class Priority(IntEnum):
     FALL = 2
     DEBUG = 3
     STARTLED = 4
-    CLAUDE_WAITING = 5
-    CELEBRATE = 6
-    CLAUDE_THINKING = 7
-    CLAUDE_READING = 8
-    LIMIT_SLEEP = 9
-    USER_SLEEP = 10
-    FRIEND_VISIT = 11
-    CONTEXT_FULL = 12
-    EAT = 13
-    TIRED = 14
-    PLAY = 15
-    WATCHING = 16
-    TYPING = 17
-    MUSIC = 18
-    CURIOUS = 19
-    SAD = 20
-    COFFEE = 21
-    BORED = 22
-    ACTIVITY = 23
-    WANDER = 24
+    CELEBRATE = 5
+    USER_SLEEP = 6
+    FRIEND_VISIT = 7
+    EAT = 8
+    TIRED = 9
+    PLAY = 10
+    WATCHING = 11
+    TYPING = 12
+    MUSIC = 13
+    CURIOUS = 14
+    SAD = 15
+    COFFEE = 16
+    BORED = 17
+    ACTIVITY = 18
+    WANDER = 19
 
 
 LEFT = -1
@@ -113,9 +103,6 @@ READING_SECONDS = (20.0, 60.0)
 COFFEE_CHANCE = 0.01           # ...or into a coffee
 COFFEE_SECONDS = (15.0, 40.0)
 
-WAITING_SPEED_FACTOR = 1.6
-WAITING_ARRIVE_PX = 40.0       # close enough to the session's window
-ESCALATED_HOP_EVERY = 1.6
 
 
 @dataclass(frozen=True)
@@ -129,16 +116,8 @@ class BrainInputs:
     energy: float = 80.0
     hunger: float = 80.0        # 100 = full
     happiness: float = 80.0
-    x: float = 0.0              # Byte's feet x (for play / walking to a window)
+    x: float = 0.0              # the pet's feet x (for play)
     cursor_x: float | None = None
-    # Claude Code
-    claude_waiting: bool = False
-    claude_escalated: bool = False
-    claude_target_x: float | None = None   # x of the waiting session's window, if found
-    claude_celebrate: bool = False
-    claude_thinking: bool = False
-    limit_sleep: bool = False
-    limit_tired: bool = False
     # system awareness
     napping: bool = False       # you've been away for a while
     sweaty: bool = False        # CPU has been very busy
@@ -147,9 +126,6 @@ class BrainInputs:
     typing: bool = False        # you're typing steadily
     typing_speed: float = 1.0   # playback speed for `typing` (follows your typing rate)
     sad: bool = False           # unhappy, or lonely for a long time
-    # Claude Code, more
-    claude_reading: bool = False   # Claude is reading / searching files
-    context_full: bool = False     # a session's context is nearly full
     # activities and surprises
     ghost: bool = False            # died of neglect ("Pet can die" mode)
     friend_visit: str = ""         # "" | "wait" (the friend is walking over) | "greet" (both wave)
@@ -157,7 +133,7 @@ class BrainInputs:
     music: bool = False            # audio has been playing for a while
     cursor_near: bool = False      # the cursor is close: look at it
     cursor_linger: bool = False    # ...and has stayed close: curious
-    bored: bool = False            # no input and no Claude activity for a while
+    bored: bool = False            # no input from you for a while
 
 
 @dataclass(frozen=True)
@@ -182,7 +158,6 @@ class Brain:
         self._play_until = -1e18
         self._next_play_hop = -1e18
         self.catches = 0           # cursor catches during the current play session
-        self._next_wait_hop = -1e18
         self._startled_until = -1e18
         self._dance_until = -1e18
         self._next_dance_roll = -1e18
@@ -273,28 +248,15 @@ class Brain:
             self._debug = None
         if now < self._startled_until:
             return self._out("startled", Priority.STARTLED)
-        if i.claude_waiting:
-            return self._waiting(i, now)
-        if i.claude_celebrate:
-            return self._out("celebrate", Priority.CELEBRATE)
-        if i.claude_thinking:
-            return self._out("thinking", Priority.CLAUDE_THINKING)
-        if i.claude_reading:
-            return self._out("reading", Priority.CLAUDE_READING)
-        if i.limit_sleep:
-            self.stop_play()
-            return self._out("sleep", Priority.LIMIT_SLEEP)
         if i.asleep or i.napping:
             self.stop_play()
             return self._out("sleep", Priority.USER_SLEEP)
         if i.friend_visit:
             return self._out("greet" if i.friend_visit == "greet" else "idle", Priority.FRIEND_VISIT)
-        if i.context_full:
-            return self._out("context_full", Priority.CONTEXT_FULL)
         if now < self._eat_until:      # eating shows even when he's tired
             return self._out("eat", Priority.EAT)
         tired_below = NIGHT_TIRED_BELOW if i.night else TIRED_BELOW
-        if i.energy < tired_below or i.limit_tired or i.sweaty or i.low_battery:
+        if i.energy < tired_below or i.sweaty or i.low_battery:
             self.stop_play()
             return self._out("tired", Priority.TIRED)
         if now < self._play_until:
@@ -344,20 +306,6 @@ class Brain:
     def _out(self, anim: str, prio: Priority, speed: float = 0.0, hop: bool = False,
              anim_speed: float = 1.0) -> BrainOutput:
         return BrainOutput(anim, self._direction, speed, prio, hop, anim_speed)
-
-    def _waiting(self, i: BrainInputs, now: float) -> BrainOutput:
-        if i.claude_target_x is not None:
-            dx = i.claude_target_x - i.x
-            blocked = (dx < 0 and i.at_left_edge) or (dx > 0 and i.at_right_edge)
-            if abs(dx) > WAITING_ARRIVE_PX and not blocked:
-                self._direction = RIGHT if dx > 0 else LEFT
-                return self._out("walk", Priority.CLAUDE_WAITING,
-                                 speed=self.walk_speed * WAITING_SPEED_FACTOR)
-        hop = False
-        if i.claude_escalated and now >= self._next_wait_hop:
-            hop = True
-            self._next_wait_hop = now + ESCALATED_HOP_EVERY
-        return self._out("waiting", Priority.CLAUDE_WAITING, hop=hop)
 
     def _play(self, i: BrainInputs, now: float) -> BrainOutput:
         if i.cursor_x is None:

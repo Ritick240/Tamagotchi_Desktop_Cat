@@ -46,7 +46,6 @@ class SystemWatcher(QObject):
         self.on_away: Callable[[], None] = lambda: None
         self.on_back: Callable[[], None] = lambda: None
         self.on_coffee_due: Callable[[], None] = lambda: None
-        self.claude_quiet_s: Callable[[], float] = lambda: 1e9
         self.audio = AudioMeter()
         self._watching = False         # Byte is in watch mode
         self._was_fullscreen = False
@@ -109,7 +108,7 @@ class SystemWatcher(QObject):
         self.window.system_inputs = dict(
             napping=a.away, sweaty=a.cpu_hot, low_battery=a.low_battery, night=a.night,
             music=a.music and s.act_music, watching=self._watching,
-            bored=s.act_bored and is_bored(sample.idle_s, self.claude_quiet_s()))
+            bored=s.act_bored and is_bored(sample.idle_s))
         self.refresh_dnd()
 
     def _update_visibility(self) -> None:

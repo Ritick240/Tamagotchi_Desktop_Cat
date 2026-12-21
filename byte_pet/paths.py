@@ -1,5 +1,4 @@
-"""Where bundled resources live (source checkout or PyInstaller bundle). No Qt imports, so the
-fast `--statusline` mode can use it."""
+"""Where bundled resources live (source checkout or PyInstaller bundle)."""
 from __future__ import annotations
 
 import sys

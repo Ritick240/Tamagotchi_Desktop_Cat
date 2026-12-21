@@ -34,7 +34,7 @@ def format_age(days: float) -> str:
 class StatsPanel(QWidget):
     def __init__(self, needs_provider: Callable[[], Needs],
                  sad_provider: Callable[[], bool] = lambda: False,
-                 name_provider: Callable[[], str] = lambda: "Byte") -> None:
+                 name_provider: Callable[[], str] = lambda: "Miso") -> None:
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)

@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
+from .settings import PET_NAME
 from .sprite import resource_path
 
 
@@ -25,8 +26,7 @@ class Tray(QObject):
         self.icon.activated.connect(self._on_activated)
 
     def _name(self) -> str:
-        settings = getattr(self.pet_window, "settings", None)
-        return settings.pet_name if settings is not None else "Byte"
+        return PET_NAME
 
     def show(self) -> None:
         self.icon.show()

@@ -29,9 +29,9 @@ from collections import deque
 
 import win32api
 import win32con
-from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QColor, QContextMenuEvent, QCursor, QFont, QGuiApplication,
-                           QMouseEvent, QPainter, QPaintEvent, QPen, QPixmap, QScreen)
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import (QContextMenuEvent, QCursor, QGuiApplication, QMouseEvent, QPainter,
+                           QPaintEvent, QPixmap, QScreen)
 from PySide6.QtWidgets import QApplication, QWidget
 
 from . import physics
@@ -40,7 +40,7 @@ from .cursor_sense import CursorSense
 from .needs import Needs
 from .overlay import assert_topmost, setup_overlay
 from .physics import Body, Mode, Surface
-from .settings import Settings
+from .settings import PET_NAME, Settings
 from .sprite import SpriteSheet, sprite_dir
 from .world import World
 
@@ -77,7 +77,6 @@ class PetWindow(QWidget):
         self.world = world
         self.brain = brain
         self.needs: Needs | None = None   # set by Pet; None = default mood
-        self.claude_inputs: dict = {}      # BrainInputs fields set by ClaudeBridge
         self.system_inputs: dict = {}      # BrainInputs fields set by SystemWatcher
         self.typing_inputs: dict = {}      # BrainInputs fields set by TypingWatch
         self.pet_inputs: dict = {}         # BrainInputs fields set by Pet (sad)
@@ -88,13 +87,12 @@ class PetWindow(QWidget):
                          else win32con.VK_LBUTTON)
         self._watch_mode = False
         self._before_watch: float | None = None   # x to return to after watching
-        self._sheets: dict[tuple, SpriteSheet] = {}   # (character, fps, scale, dpr) -> sheet
+        self._sheets: dict[tuple, SpriteSheet] = {}   # (fps, scale, dpr) -> sheet
         brain.act_reading, brain.act_coffee = settings.act_reading, settings.act_coffee
         brain.act_scratch = settings.act_scratch
         self._scratch_done = False      # marks already left for the current `scratch` run
-        self._badge = 0                    # number of Claude sessions waiting (shown when > 1)
 
-        self.setWindowTitle(settings.pet_name)
+        self.setWindowTitle(PET_NAME)
         setup_overlay(self)
 
         self.sheet = self._load_sheet(self._current_dpr())
@@ -163,12 +161,12 @@ class PetWindow(QWidget):
         """The sheet for the current fps / scale at `dpr`; the last two are kept, so switching
         in and out of watch mode doesn't reload from disk."""
         s = self.settings
-        key = (s.character, s.fps_set, self.scale, dpr)
+        key = (s.fps_set, self.scale, dpr)
         sheet = self._sheets.pop(key, None)
         if sheet is None:
             t0 = time.perf_counter()
-            sheet = SpriteSheet(sprite_dir(s.character, s.fps_set), self.scale, dpr)
-            log.info("loaded %s %dfps sprites at scale %.1f, dpr %.2f in %.0f ms", s.character,
+            sheet = SpriteSheet(sprite_dir(s.fps_set), self.scale, dpr)
+            log.info("loaded %dfps sprites at scale %.1f, dpr %.2f in %.0f ms",
                      sheet.fps, sheet.scale, dpr, (time.perf_counter() - t0) * 1000)
         self._sheets[key] = sheet          # most recent last
         while len(self._sheets) > 2:
@@ -192,9 +190,7 @@ class PetWindow(QWidget):
         self.brain.walk_speed = settings.walk_speed
         self.brain.act_reading, self.brain.act_coffee = settings.act_reading, settings.act_coffee
         self.brain.act_scratch = settings.act_scratch
-        self.setWindowTitle(settings.pet_name)
-        if (settings.character, settings.fps_set, settings.scale) == \
-                (old.character, old.fps_set, old.scale):
+        if (settings.fps_set, settings.scale) == (old.fps_set, old.scale):
             return
         self._reload_sheet()
 
@@ -238,11 +234,6 @@ class PetWindow(QWidget):
         self._apply_position()
         self.think_now()
         log.info("watch mode %s", "on" if on else "off")
-
-    def set_badge(self, count: int) -> None:
-        if count != self._badge:
-            self._badge = count
-            self.update()
 
     def place_on_ground(self, screen: QScreen | None = None) -> None:
         """Stand Byte at the middle of a screen's ground (default: primary)."""
@@ -289,23 +280,7 @@ class PetWindow(QWidget):
             p.translate(-cx, -cy)
             p.drawPixmap(0, 0, self._pix)
             p.resetTransform()
-        if self._badge > 1:
-            self._paint_badge(p)
         p.end()
-
-    def _paint_badge(self, p: QPainter) -> None:
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        d = 16 * self.sheet.scale ** 0.5
-        r = QRectF(self.width() - d - 1, 1, d, d)
-        p.setPen(QPen(QColor("#22202f"), 1.5))
-        p.setBrush(QColor("#ff5c7a"))
-        p.drawEllipse(r)
-        f = QFont("Segoe UI", max(6, round(7 * self.sheet.scale ** 0.5)))
-        f.setBold(True)
-        p.setFont(f)
-        p.setPen(QColor("white"))
-        p.drawText(r, Qt.AlignmentFlag.AlignCenter, str(min(self._badge, 9)))
 
     @property
     def is_ghost(self) -> bool:
@@ -479,11 +454,8 @@ class PetWindow(QWidget):
         extra.update(self.cursor_inputs)
         extra.update(self.pet_inputs)
         extra.update(self.surprise_inputs)
-        extra.update(self.claude_inputs)
         if self.brain.playing:   # only then do x / cursor matter (keeps inputs stable otherwise)
             extra.update(x=round(body.x), cursor_x=float(QCursor.pos().x()))
-        elif extra.get("claude_target_x") is not None:
-            extra["x"] = round(body.x)
         return BrainInputs(at_left_edge=at_l, at_right_edge=at_r,
                            dragging=body.mode == Mode.HELD,
                            airborne=body.mode == Mode.AIRBORNE, hopping=body.hopping,

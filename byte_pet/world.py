@@ -336,82 +336,21 @@ class World(QObject):
         return s if self._usable(s, headroom) else None
 
 
-# -- finding / focusing a Claude Code session's window -----------------------------------
-TERMINAL_CLASSES = frozenset({"CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass", "mintty",
-                              "VirtualConsoleClass", "PseudoConsoleWindow"})
-EDITOR_TITLE_HINTS = ("Visual Studio Code", "Cursor", "PyCharm", "IntelliJ", "WebStorm", "Zed")
-
-
+# -- windows, input, foreground --------------------------------------------------------
 class _LASTINPUTINFO(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
 
 
 _user32.GetForegroundWindow.restype = wintypes.HWND
-_user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-_user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.GetLastInputInfo.argtypes = [ctypes.POINTER(_LASTINPUTINFO)]
-_user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 _kernel32 = ctypes.WinDLL("kernel32")
 _kernel32.GetTickCount.restype = wintypes.DWORD
-
-
-def window_title(hwnd: int) -> str:
-    n = _user32.GetWindowTextLengthW(hwnd)
-    buf = ctypes.create_unicode_buffer(n + 1)
-    _user32.GetWindowTextW(hwnd, buf, n + 1)
-    return buf.value
 
 
 def window_class(hwnd: int) -> str:
     buf = ctypes.create_unicode_buffer(128)
     _user32.GetClassNameW(hwnd, buf, 128)
     return buf.value
-
-
-def is_terminal_or_editor(cls: str, title: str) -> bool:
-    return cls in TERMINAL_CLASSES or any(h in title for h in EDITOR_TITLE_HINTS)
-
-
-def pick_session_window(project: str, windows: list[tuple[int, str, str]],
-                        foreground: int | None) -> int | None:
-    """Best guess at the window running a Claude Code session in folder `project`.
-
-    `windows` is (hwnd, class, title) in Z-order, topmost first. Preference:
-    1. a terminal/editor whose title contains the project folder name,
-    2. any window whose title contains it,
-    3. the foreground window if it is a terminal/editor,
-    4. the topmost terminal/editor.
-    """
-    name = project.lower()
-    if name:
-        titled = [(h, c, t) for h, c, t in windows if name in t.lower()]
-        for h, c, t in titled:
-            if is_terminal_or_editor(c, t):
-                return h
-        if titled:
-            return titled[0][0]
-    for h, c, t in windows:
-        if h == foreground and is_terminal_or_editor(c, t):
-            return h
-    for h, c, t in windows:
-        if is_terminal_or_editor(c, t):
-            return h
-    return None
-
-
-def find_session_window(project: str) -> int | None:
-    cands = [(h, window_class(h), window_title(h)) for h, *_r in enum_window_rects()]
-    fg = _user32.GetForegroundWindow()
-    return pick_session_window(project, cands, int(fg) if fg else None)
-
-
-def window_center_x(hwnd: int, screens: list[ScreenMap]) -> float | None:
-    rect = visible_frame(hwnd)
-    if rect is None:
-        return None
-    l, t, r, _b = rect
-    x, _ = phys_to_logical((l + r) / 2, t + 1, screens)
-    return x
 
 
 def foreground_window() -> int | None:
@@ -425,21 +364,6 @@ def seconds_since_input() -> float:
     if not _user32.GetLastInputInfo(ctypes.byref(info)):
         return 0.0
     return ((_kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000.0
-
-
-def bring_to_front(hwnd: int) -> bool:
-    """Restore + focus a window. Byte's process just received the user's click, which normally
-    permits SetForegroundWindow; the Alt-key nudge covers the cases where Windows still refuses."""
-    SW_RESTORE, VK_MENU, KEYUP = 9, 0x12, 0x0002
-    if not _user32.IsWindow(hwnd):
-        return False
-    if _user32.IsIconic(hwnd):
-        _user32.ShowWindow(hwnd, SW_RESTORE)
-    if _user32.SetForegroundWindow(hwnd):
-        return True
-    _user32.keybd_event(VK_MENU, 0, 0, 0)
-    _user32.keybd_event(VK_MENU, 0, KEYUP, 0)
-    return bool(_user32.SetForegroundWindow(hwnd))
 
 
 # -- full-screen apps ---------------------------------------------------------------------

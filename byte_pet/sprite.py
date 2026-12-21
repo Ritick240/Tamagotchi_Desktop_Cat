@@ -19,8 +19,11 @@ from .paths import resource_path  # noqa: F401  (re-exported)
 
 
 
-def sprite_dir(character: str, fps_set: int) -> Path:
-    return resource_path("assets", "sprites", character, f"{fps_set}fps")
+CHARACTER = "miso"     # sprite folder under assets/sprites
+
+
+def sprite_dir(fps_set: int) -> Path:
+    return resource_path("assets", "sprites", CHARACTER, f"{fps_set}fps")
 
 
 def frame_index(n_frames: int, duration_ms: float, loop: bool, elapsed_ms: float) -> tuple[int, bool]:

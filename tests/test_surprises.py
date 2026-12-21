@@ -10,7 +10,7 @@ from byte_pet.surprises import RandomTimer
 from pet_helpers import make_pet
 
 
-class _Bridge:
+class _Speech:
     def __init__(self):
         self.notes = []
 
@@ -23,8 +23,8 @@ def _setup(tmp_path):
     from byte_pet.surprises import Surprises
 
     pet = make_pet(tmp_path, seed=1)
-    bridge = _Bridge()
-    return pet, Surprises(pet, bridge, Settings(), lambda: 1.0), bridge
+    speech = _Speech()
+    return pet, Surprises(pet, speech, Settings(), lambda: 1.0), speech
 
 
 # -- pure parts -----------------------------------------------------------------------------
@@ -118,15 +118,15 @@ def test_ghost_only_in_pet_can_die_mode_and_revive(qapp, tmp_path):
 
 
 def test_coffee_break_and_timer(qapp, tmp_path, monkeypatch):
-    pet, sur, bridge = _setup(tmp_path)
+    pet, sur, speech = _setup(tmp_path)
     sur.coffee_break()
     out = pet.window.brain.update(pet.window._make_inputs(False, False), time.monotonic())
-    assert out.anim == "coffee" and bridge.notes == ["Coffee break? ☕"]
+    assert out.anim == "coffee" and speech.notes == ["Coffee break? ☕"]
     sur.set_timer(5)
     assert sur._user_timer.isActive()
     sur._timer_done()
     out = pet.window.brain.update(pet.window._make_inputs(False, False), time.monotonic() + 0.1)
-    assert out.anim == "dance" and bridge.notes[-1].startswith("Time's up")
+    assert out.anim == "dance" and speech.notes[-1].startswith("Time's up")
     sur.cancel_timer()
     assert not sur._user_timer.isActive()
 
@@ -194,21 +194,3 @@ def test_becoming_a_ghost_while_held_drops_him(qapp, tmp_path):
     assert w.body.mode != Mode.HELD and w._press_global is None
     out = w.brain.update(w._make_inputs(False, False), time.monotonic())
     assert out.anim == "ghost"
-
-
-def test_switching_character_swaps_sprites_and_names(qapp, tmp_path):
-    from byte_pet.settings import Settings
-    pet, sur, _ = _setup(tmp_path)
-    w = pet.window
-    assert pet.name == "Miso" and w.settings.friend_name == "Byte"
-    miso_idle = w.sheet["idle"].images[0]
-    w.apply_settings(replace(Settings(), character="byte"))
-    assert pet.name == "Byte" and w.settings.friend_name == "Pixie"
-    assert w.windowTitle() == "Byte" and w.sheet["idle"].images[0] != miso_idle
-    sur.settings = w.settings
-    sur.make_ghost()
-    assert pet.notifier.last[0].startswith("Byte became a ghost")
-    from PySide6.QtWidgets import QMenu
-    menu = QMenu()
-    pet.fill_menu(menu)
-    assert menu.actions()[0].text() == "Revive Byte"
