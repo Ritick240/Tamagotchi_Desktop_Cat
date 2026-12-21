@@ -219,6 +219,16 @@ class Brain:
     def update(self, inputs: BrainInputs, now: float) -> BrainOutput:
         out = self._decide(inputs, now)
         self._last_priority = out.priority
+        # One-shots that something more important interrupted are dropped, not resumed later:
+        # a resumed scratch would be cut short (no marks) or end in a pointless walk-away.
+        if self.scratching and out.anim != "scratch":
+            self._scratch_until = -1e18
+        if self._walk_away_until > -1e17 and not (out.anim == "walk"
+                                                  and out.priority == Priority.BORED):
+            self._walk_away_until = -1e18
+        # "bored for a while" counts only time actually spent showing `bored`
+        if out.anim != "bored":
+            self._bored_since = None
         return out
 
     def _decide(self, i: BrainInputs, now: float) -> BrainOutput:
@@ -229,12 +239,7 @@ class Brain:
             self._debug = None
             return self._wander(i, now, Priority.GHOST, idle_anim="ghost", walk_anim="ghost",
                                 speed_factor=GHOST_SPEED_FACTOR, extras=False)
-        if not i.bored:
-            self._bored_since = None
-        elif self._bored_since is None:
-            self._bored_since = now
         if i.dragging:
-            self._scratch_until = -1e18          # picked up mid-scratch: no marks
             return self._out("drag", Priority.DRAG)
         if i.airborne:
             if i.hopping:
@@ -294,7 +299,9 @@ class Brain:
         if now < self._coffee_break_until:
             return self._out("coffee", Priority.COFFEE)
         if i.bored:
-            if (self.act_scratch and now >= self._next_scratch and self._bored_since is not None
+            if self._bored_since is None:
+                self._bored_since = now
+            if (self.act_scratch and now >= self._next_scratch
                     and now - self._bored_since >= SCRATCH_AFTER_BORED_S):
                 self.start_scratch(now)
                 return self._out("scratch", Priority.BORED)

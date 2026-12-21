@@ -224,3 +224,7 @@ download, a chat attachment, a zip from someone else). A build you made yourself
 - **Pet chat says "Couldn't send".** Check your internet connection, and that both of you use
   exactly the same code.
 - **Something else is wrong.** Attach `%APPDATA%\ByteBuddy\logs\byte.log` to your report.
+
+## License
+
+[MIT](LICENSE) © 2026 Ritick

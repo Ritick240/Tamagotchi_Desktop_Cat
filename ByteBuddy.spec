@@ -26,6 +26,7 @@ version_info = VSVersionInfo(
             StringStruct("FileDescription", "ByteBuddy desktop pet (Miso)"),
             StringStruct("FileVersion", VERSION),
             StringStruct("InternalName", "ByteBuddy"),
+            StringStruct("LegalCopyright", "Copyright (c) 2026 Ritick. MIT License."),
             StringStruct("OriginalFilename", "ByteBuddy.exe"),
             StringStruct("ProductName", "ByteBuddy"),
             StringStruct("ProductVersion", VERSION),

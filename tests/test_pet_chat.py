@@ -1,3 +1,4 @@
+import base64
 import json
 import threading
 import time
@@ -35,7 +36,9 @@ def test_derive_is_deterministic_and_code_specific():
 def test_seal_round_trip_and_tamper():
     ch = derive(CODE)
     token = seal(ch.key, {"text": "hi"})
-    assert "hi" not in token
+    # the plaintext is nowhere in the sealed bytes (checking the base64 text for "hi" would
+    # fail now and then by pure chance)
+    assert b'"text"' not in base64.urlsafe_b64decode(token)
     assert unseal(ch.key, token) == {"text": "hi"}
     assert unseal(derive(new_code()).key, token) is None      # wrong code
     raw = bytearray(token.encode())
@@ -187,3 +190,36 @@ def test_send_failure_reports(qapp, monkeypatch):
         assert sent == [False]
     finally:
         c.stop()
+
+
+def test_sender_id_survives_restarts(tmp_path):
+    """Review fix: after a restart the pet still recognises (and skips) its own messages."""
+    from byte_pet.pet_chat import load_sender_id
+    path = tmp_path / "chat_id"
+    first = load_sender_id(path)
+    assert len(first) == 16 and load_sender_id(path) == first
+    now = time.time()
+    mine = make_payload(first, "Me", "hi", now)       # sent before the restart...
+    assert accept(mine, load_sender_id(path), now) is None    # ...still recognised as mine after
+    path.write_text("garbage", encoding="utf-8")
+    assert load_sender_id(path) != "garbage"               # a corrupt file gets a fresh id
+
+
+def test_stopped_stream_does_not_swallow_messages(qapp):
+    """Review fix: a lingering stopped stream must not mark a message as seen."""
+    from byte_pet.pet_chat import _Stream
+    ch = derive(CODE)
+    c = PetChat("me")
+    got = []
+    c.received.connect(lambda n, t: got.append(t))
+    line = json.dumps({"id": "abc", "event": "message",
+                       "message": seal(ch.key, make_payload("pal", "Pal", "hello", time.time()))})
+    old, new = _Stream(ch), _Stream(ch)
+    old.stop.set()
+    assert c._handle_line(old, line.encode()) is None
+    assert c._handle_line(new, line.encode()) == "abc"
+    qapp.processEvents()
+    assert got == ["hello"]
+    assert c._handle_line(new, line.encode()) == "abc"       # duplicates still shown once
+    qapp.processEvents()
+    assert got == ["hello"]

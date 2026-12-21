@@ -22,6 +22,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
@@ -96,6 +97,24 @@ def unseal(key: bytes, token: str) -> dict | None:
     except (InvalidTag, ValueError, UnicodeDecodeError):
         return None
     return payload if isinstance(payload, dict) else None
+
+
+def load_sender_id(path: Path) -> str:
+    """This install's chat id, kept across restarts so the pet recognises its own messages when
+    the relay replays the last minute after a restart (a fresh id would show them as a friend's)."""
+    try:
+        sid = path.read_text(encoding="utf-8").strip()
+        if re.fullmatch(r"[0-9a-f]{16}", sid):
+            return sid
+    except OSError:
+        pass
+    sid = secrets.token_hex(8)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(sid, encoding="utf-8")
+    except OSError:
+        log.warning("pet chat: could not save the chat id")
+    return sid
 
 
 def make_payload(sender: str, name: str, text: str, now: float) -> dict:
@@ -214,6 +233,10 @@ class PetChat(QObject):
             return None
         if event.get("event") != "message":
             return None
+        if s.stop.is_set():
+            # a stream that was stopped (it can linger ~45 s) must not mark ids as seen: the
+            # live stream would then skip the message and it would never be shown
+            return None
         mid = str(event.get("id", ""))
         if mid in self._seen:
             return mid
@@ -221,7 +244,7 @@ class PetChat(QObject):
             self._seen.clear()
         self._seen.add(mid)
         got = accept(unseal(s.channel.key, str(event.get("message", ""))), self.sender_id, time.time())
-        if got is not None and not s.stop.is_set():
+        if got is not None:
             log.info("pet chat: message received")
             self.received.emit(*got)
         return mid or None

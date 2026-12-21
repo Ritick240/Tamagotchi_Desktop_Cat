@@ -448,3 +448,37 @@ def test_scratch_can_be_turned_off_and_is_cancelled_by_drag():
     assert b2.update(bored, bm.SCRATCH_AFTER_BORED_S).anim == "scratch"
     assert b2.update(BrainInputs(dragging=True), 9.0).anim == "drag"
     assert b2.update(bored, 9.5).anim == "bored"          # dropped: no scratch resumes
+
+
+def test_interrupted_scratch_is_dropped_not_resumed():
+    """Review fix: an interruption cancels the scratch; no stray walk-away afterwards."""
+    from byte_pet import brain as bm
+    b = Brain(40.0, random.Random(1))
+    bored = BrainInputs(bored=True)
+    b.update(bored, 0.0)
+    t = bm.SCRATCH_AFTER_BORED_S
+    assert b.update(bored, t).anim == "scratch"
+    assert b.update(BrainInputs(napping=True, bored=True), t + 1.0).anim == "sleep"
+    assert not b.scratching
+    # the deadline has long passed: no walk-away, just bored again (counting from zero)
+    out = b.update(bored, t + 300.0)
+    assert out.anim == "bored"
+    # a short interruption (startled) also cancels it
+    b2 = Brain(40.0, random.Random(1))
+    b2.update(bored, 0.0)
+    assert b2.update(bored, t).anim == "scratch"
+    b2.start_startled(t + 0.5, 0.8)
+    assert b2.update(bored, t + 0.6).anim == "startled"
+    assert b2.update(bored, t + 1.5).anim == "bored"
+
+
+def test_scratch_needs_bored_time_actually_spent_bored():
+    """Review fix: bored time while showing something else (music) doesn't count."""
+    from byte_pet import brain as bm
+    b = Brain(40.0, random.Random(1))
+    b.update(BrainInputs(bored=True, music=True, happiness=50), 0.0)
+    assert b.update(BrainInputs(bored=True, music=True, happiness=50), 600.0).anim == "music"
+    # music stops after 10 minutes: bored first, scratch only after two loops of it
+    assert b.update(BrainInputs(bored=True), 600.5).anim == "bored"
+    assert b.update(BrainInputs(bored=True), 600.5 + bm.SCRATCH_AFTER_BORED_S - 0.1).anim == "bored"
+    assert b.update(BrainInputs(bored=True), 600.5 + bm.SCRATCH_AFTER_BORED_S).anim == "scratch"

@@ -6,7 +6,6 @@ itself and exits. Logs go to %APPDATA%\\ByteBuddy\\logs."""
 from __future__ import annotations
 
 import logging
-import secrets
 import signal
 import sys
 import time
@@ -24,7 +23,7 @@ from .notify import Notifier
 from .pet import Pet
 from .overlay import assert_topmost
 from .scratch_marks import ScratchMarks
-from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat
+from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
 from .settings import PET_NAME, SETTINGS_FILE, Settings, app_data_dir, load_settings, parse_args, save_settings
 from .settings_dialog import SettingsDialog
@@ -71,7 +70,7 @@ class ByteApp(QObject):
         self.window.debug_menu_requested.connect(self.surprises.show_debug_menu)
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)
-        self.chat = PetChat(secrets.token_hex(8), parent=app)
+        self.chat = PetChat(load_sender_id(self.app_dir / "chat_id"), parent=app)
         self.chat.received.connect(self._on_chat_message)
         self.chat.sent.connect(self._on_chat_sent)
         self._configure_chat()
