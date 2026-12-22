@@ -85,15 +85,19 @@ def test_chat_settings():
     assert not s.chat_enabled and s.chat_code == ""
     assert CODE not in repr(Settings(chat_code=CODE))         # never logged
     Settings(chat_enabled=True, chat_code=CODE).validate()
+    assert Settings().poke_text                                # a non-empty default poke
     with pytest.raises(ValueError):
         Settings(chat_name="x" * 21).validate()
+    with pytest.raises(ValueError):
+        Settings(poke_text="x" * 101).validate()
 
 
 def test_chat_settings_round_trip(tmp_path):
     p = tmp_path / "settings.json"
-    p.write_text(json.dumps({"chat_enabled": True, "chat_code": CODE, "chat_name": "Ritu"}))
+    p.write_text(json.dumps({"chat_enabled": True, "chat_code": CODE, "chat_name": "Ritu",
+                             "poke_text": "boop"}))
     s = load_settings(p)
-    assert (s.chat_enabled, s.chat_code, s.chat_name) == (True, CODE, "Ritu")
+    assert (s.chat_enabled, s.chat_code, s.chat_name, s.poke_text) == (True, CODE, "Ritu", "boop")
 
 
 class FakeRelay:

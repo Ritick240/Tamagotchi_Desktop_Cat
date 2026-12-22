@@ -52,6 +52,7 @@ class Settings:
     chat_enabled: bool = False     # stays off in practice until chat_code is long enough
     chat_name: str = ""            # shown to your friend
     chat_code: str = field(default="", repr=False)   # shared secret: never logged
+    poke_text: str = "👋 Hi!"      # what a one-click "Poke" sends to your friend's pet
 
     def validate(self) -> None:
         if self.fps_set not in VALID_FPS:
@@ -73,6 +74,8 @@ class Settings:
             raise ValueError("chat_name must be text of at most 20 characters")
         if not isinstance(self.chat_code, str) or len(self.chat_code) > 100:
             raise ValueError("chat_code must be text")
+        if not isinstance(self.poke_text, str) or len(self.poke_text) > 100:
+            raise ValueError("poke_text must be text of at most 100 characters")
 
     @property
     def dnd_minutes(self) -> tuple[int, int]:

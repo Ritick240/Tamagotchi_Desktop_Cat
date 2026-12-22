@@ -124,6 +124,7 @@ class ByteApp(QObject):
             n = self.chat.online
             label = f"Send message… ({n} on this code)" if n > 1 else "Send message…"
             menu.addAction(label).triggered.connect(self.send_chat_message)
+            menu.addAction("Poke 👋").triggered.connect(self.poke)
         menu.addAction("Settings…").triggered.connect(self.open_settings)
 
     def _fill_tray(self, menu: QMenu) -> None:
@@ -210,6 +211,12 @@ class ByteApp(QObject):
         if box.exec() and box.textValue().strip():
             if self.chat.send(box.textValue()):
                 self.speech.say_note("Sending… ✉️", 3)
+
+    def poke(self) -> None:
+        """Send the one-click poke message; the friend's pet waves and shows it (see settings)."""
+        text = self.settings.poke_text.strip() or Settings().poke_text
+        if self.chat.send(text):
+            self.speech.say_note("Poking… 👋", 3)
 
     def _on_chat_sent(self, ok: bool) -> None:
         self.speech.say_note("Sent ✓" if ok else "Couldn't send (offline?)", 3)

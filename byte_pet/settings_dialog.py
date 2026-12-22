@@ -126,7 +126,10 @@ class SettingsDialog(QDialog):
         code_row.addWidget(self.chat_code, 1)
         code_row.addWidget(new_btn)
         code_row.addWidget(copy_btn)
-        self._chat_widgets = (self.chat_name, self.chat_code, new_btn, copy_btn)
+        self.poke_text = QLineEdit(settings.poke_text)
+        self.poke_text.setMaxLength(100)
+        self.poke_text.setPlaceholderText("What a one-click Poke sends, e.g. 👋 Hi!")
+        self._chat_widgets = (self.chat_name, self.chat_code, new_btn, copy_btn, self.poke_text)
         self.chat.toggled.connect(self._sync_enabled)
 
         reset = QPushButton("Reset pet…")
@@ -154,6 +157,7 @@ class SettingsDialog(QDialog):
         form.addRow("Pet chat:", self.chat)
         form.addRow("Your name:", self.chat_name)
         form.addRow("Chat code:", code_row)
+        form.addRow("Poke message:", self.poke_text)
         chat_note = QLabel("Press New code, then send the code to your friend privately; they "
                            "paste the same code. Right-click the pet → Send message. Messages "
                            "are end-to-end encrypted and relayed by ntfy.sh, which sees only "
@@ -199,6 +203,7 @@ class SettingsDialog(QDialog):
             chat_enabled=self.chat.isChecked(),
             chat_name=self.chat_name.text().strip(),
             chat_code=self.chat_code.text().strip(),
+            poke_text=self.poke_text.text().strip(),
             typing_detection=self.typing.isChecked(),
             **{name: box.isChecked() for name, box in self.behaviours.items()},
         )

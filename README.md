@@ -63,8 +63,9 @@ Most options are in **Settings…** (tray menu or right-click Miso) and are save
   window closes, minimizes, maximizes or gets covered, Miso falls.
 - **Click**: a pat and a happy hop (wakes Miso up if asleep). **Double-click**: stats panel.
 - **Right-click** (or use the tray menu): **Feed**, **Play** (chases your cursor for a few
-  seconds), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes), **Send
-  message…** (with [Pet chat](#pet-chat) on). The tray icon also has Show/Hide and Quit.
+  seconds), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes), and — with
+  [Pet chat](#pet-chat) on — **Send message…** and **Poke 👋**. The tray icon also has
+  Show/Hide and Quit.
 - **Bring the cursor close** and Miso looks at it; leave it there and Miso gets curious. **Whiz
   past** (or click right next to Miso) for a startled jump, at most once every 30 seconds.
 - **Shift + right-click** for the hidden debug menu: trigger any surprise (startled, dance, friend
@@ -144,7 +145,8 @@ while a full-screen app is in front; the menu shows why (for example "full-scree
 Frame rate (30/60), size (1×, 1.5×, 2×), walk speed, sounds, do-not-disturb schedule, typing
 mimic, **Behaviours** (coffee breaks, reading, music, watch with me, curious, startled, bored,
 scratching, friend visits, pet can die), scratch marks (how long they stay, how many at once),
-pet chat, start with Windows, and **Reset pet…**. Everything applies immediately when you press OK.
+pet chat (name, code, poke message), start with Windows, and **Reset pet…**. Everything applies
+immediately when you press OK.
 
 - **Sounds** are short blips (click, eating, timer done, welcome back). They're off by default.
   `tools/make_sounds.py` generates them into `assets/sounds/`.
@@ -164,6 +166,9 @@ pops up in a speech bubble over their pet, and theirs over yours.
 3. Right-click your pet → **Send message…**. The pet says "Sent ✓". On their side the pet hops,
    waves and shows `YourName: message` for 12 seconds. If their pet is hidden (or a ghost) they
    get a Windows toast instead.
+
+**Poke 👋.** Right-click → **Poke 👋** sends a one-click greeting (no typing) — their pet hops and
+waves, same as a message. Set what it says in Settings → **Poke message** (defaults to "👋 Hi!").
 
 **How many are on the code.** When two or more pets share a code they form one group. The
 right-click menu shows the count — `Send message… (3 on this code)` — and the Send message window
