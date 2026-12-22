@@ -8,9 +8,9 @@ Each pet keeps one HTTPS stream open to `https://ntfy.sh/<topic>/json` (a backgr
 POSTs its own messages to `https://ntfy.sh/<topic>`. Message text is never logged.
 What ntfy.sh can see: your IP address, the topic name, message sizes and times.
 
-Each pet also posts a small encrypted "I'm here" heartbeat on connect and every ~30 s, so every
-pet on the code can show how many are currently connected (see `online`). Heartbeats carry no text
-and never appear as a message.
+Each pet also posts a small encrypted "I'm here" heartbeat on connect and every ~60 s (and again
+at once when a new pet appears), so every pet on the code can show how many are currently connected
+(see `online`). Heartbeats carry no text and never appear as a message.
 """
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ MAX_AGE_S = 10 * 60         # ignore messages older than this (or this far in th
 SEND_TIMEOUT_S = 10.0
 READ_TIMEOUT_S = 90.0       # ntfy sends a keepalive every ~45 s
 BACKOFF_S = (5, 10, 30, 60)
-PRESENCE_BEAT_S = 30.0      # how often each pet quietly announces "I'm here"
-PRESENCE_TTL_S = 75.0       # count a pet as present if we heard from it this recently
+PRESENCE_BEAT_S = 60.0      # how often each pet quietly announces "I'm here"
+PRESENCE_TTL_S = 150.0      # count a pet as present if we heard from it this recently
 MIN_CODE_CHARS = 16
 _AAD = b"byte-pet-chat-v1"
 _SALT = b"byte-pet-chat-v1"

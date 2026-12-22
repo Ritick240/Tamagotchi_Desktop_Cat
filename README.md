@@ -167,9 +167,9 @@ pops up in a speech bubble over their pet, and theirs over yours.
 
 **How many are on the code.** When two or more pets share a code they form one group. The
 right-click menu shows the count — `Send message… (3 on this code)` — and the Send message window
-says how many are on the code right now (including you). Each pet quietly announces itself about
-every 30 seconds, so the count follows pets joining and leaving within a minute or so. It counts
-only pets that are running with Pet chat on; messages reach whoever is connected at the time.
+says how many are on the code right now (including you). A pet that joins is counted right away;
+one that leaves (or quits) drops off within a couple of minutes. It counts only pets that are
+running with Pet chat on; messages reach whoever is connected at the time.
 
 How it works and what leaves your PC:
 - Messages (and the small "I'm here" announcements behind the count) go through **ntfy.sh**, a
