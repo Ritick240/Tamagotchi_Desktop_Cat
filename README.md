@@ -14,7 +14,7 @@ unless you turn it on.
 - **Tamagotchi needs.** Food, happiness and energy, growing up from baby to teen to adult, sad
   moods when neglected, and (optional) a ghost mode you can revive.
 - **[Pet chat](#pet-chat).** Send short, end-to-end encrypted messages to a friend's pet; they pop
-  up in a speech bubble over it.
+  up in a speech bubble over it, and you can see how many pets are on the code.
 - **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
 - **Notices your computer.** Types along when you type, puts on headphones for music, watches
   full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
@@ -165,13 +165,21 @@ pops up in a speech bubble over their pet, and theirs over yours.
    waves and shows `YourName: message` for 12 seconds. If their pet is hidden (or a ghost) they
    get a Windows toast instead.
 
+**How many are on the code.** When two or more pets share a code they form one group. The
+right-click menu shows the count — `Send message… (3 on this code)` — and the Send message window
+says how many are on the code right now (including you). Each pet quietly announces itself about
+every 30 seconds, so the count follows pets joining and leaving within a minute or so. It counts
+only pets that are running with Pet chat on; messages reach whoever is connected at the time.
+
 How it works and what leaves your PC:
-- Messages go through **ntfy.sh**, a free public relay; no account or server of your own, no port
-  forwarding. Each pet keeps one HTTPS connection to it while chat is on.
+- Messages (and the small "I'm here" announcements behind the count) go through **ntfy.sh**, a
+  free public relay; no account or server of your own, no port forwarding. Each pet keeps one
+  HTTPS connection to it while chat is on.
 - Everything is **end-to-end encrypted** (AES-256-GCM, key derived from the code with scrypt).
   The relay topic is derived from the code too. ntfy.sh only sees scrambled text, your IP
-  address, the topic name and when messages are sent. Anyone without the code can't read or
-  forge messages. Old (over 10 minutes) and replayed messages are ignored.
+  address, the topic name, and the sizes and times of what's sent. Anyone without the code can't
+  read or forge messages, or tell how many pets are on it. Old (over 10 minutes) and replayed
+  messages are ignored.
 - The code is stored in `%APPDATA%\ByteBuddy\settings.json` and is never logged; message text is
   never logged either. A random id in `chat_id` (same folder) lets your pet recognise its own
   messages, even after a restart; delete it any time and a new one is made. Treat the code like a password: anyone who has it can read and send.

@@ -7,6 +7,10 @@ Off by default. Both pets share a secret **chat code**. From it we derive (scryp
 Each pet keeps one HTTPS stream open to `https://ntfy.sh/<topic>/json` (a background thread) and
 POSTs its own messages to `https://ntfy.sh/<topic>`. Message text is never logged.
 What ntfy.sh can see: your IP address, the topic name, message sizes and times.
+
+Each pet also posts a small encrypted "I'm here" heartbeat on connect and every ~30 s, so every
+pet on the code can show how many are currently connected (see `online`). Heartbeats carry no text
+and never appear as a message.
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ import hashlib
 import json
 import logging
 import os
+import random
 import re
 import secrets
 import threading
@@ -35,6 +40,9 @@ MAX_AGE_S = 10 * 60         # ignore messages older than this (or this far in th
 SEND_TIMEOUT_S = 10.0
 READ_TIMEOUT_S = 90.0       # ntfy sends a keepalive every ~45 s
 BACKOFF_S = (5, 10, 30, 60)
+PRESENCE_BEAT_S = 30.0      # how often each pet quietly announces "I'm here"
+PRESENCE_TTL_S = 75.0       # count a pet as present if we heard from it this recently
+_REPLY_GAP_S = 8.0          # at most one extra "hello back" to newcomers per this window
 MIN_CODE_CHARS = 16
 _AAD = b"byte-pet-chat-v1"
 _SALT = b"byte-pet-chat-v1"
@@ -118,8 +126,28 @@ def load_sender_id(path: Path) -> str:
 
 
 def make_payload(sender: str, name: str, text: str, now: float) -> dict:
-    return {"v": 1, "from": sender, "name": clean_text(name, MAX_NAME),
+    return {"v": 1, "kind": "msg", "from": sender, "name": clean_text(name, MAX_NAME),
             "text": clean_text(text, MAX_TEXT), "ts": round(now)}
+
+
+def make_beat(sender: str, name: str, now: float) -> dict:
+    """A presence heartbeat: proves this pet is on the code, carries no message."""
+    return {"v": 1, "kind": "hi", "from": sender, "name": clean_text(name, MAX_NAME),
+            "ts": round(now)}
+
+
+def present_sender(payload: dict | None, me: str, now: float) -> str | None:
+    """The sender id if `payload` is a fresh, valid signal from someone else, else None.
+    Any well-formed payload (message or heartbeat) counts as that pet being present."""
+    if not payload or payload.get("v") != 1:
+        return None
+    sender = payload.get("from")
+    ts = payload.get("ts")
+    if not isinstance(sender, str) or sender == me or sender == "":
+        return None
+    if not isinstance(ts, (int, float)) or abs(now - ts) > PRESENCE_TTL_S:
+        return None
+    return sender
 
 
 def accept(payload: dict | None, me: str, now: float) -> tuple[str, str] | None:
@@ -142,6 +170,9 @@ def accept(payload: dict | None, me: str, now: float) -> tuple[str, str] | None:
 class _Stream:
     channel: Channel
     stop: threading.Event = field(default_factory=threading.Event)
+    lock: threading.Lock = field(default_factory=threading.Lock)
+    present: dict[str, float] = field(default_factory=dict)   # sender id -> last-heard monotonic
+    last_reply: float = 0.0                                   # monotonic of our last "hello back"
 
 
 class PetChat(QObject):
@@ -160,6 +191,18 @@ class PetChat(QObject):
     def active(self) -> bool:
         return self._stream is not None
 
+    @property
+    def online(self) -> int:
+        """How many pets are on this code right now, including you (0 if chat is off)."""
+        s = self._stream
+        return self._count(s) if s is not None else 0
+
+    def _count(self, s: _Stream) -> int:
+        cutoff = time.monotonic() - PRESENCE_TTL_S
+        with s.lock:
+            others = sum(1 for seen in s.present.values() if seen >= cutoff)
+        return others + 1       # + yourself
+
     def configure(self, enabled: bool, code: str, name: str) -> None:
         """Start, restart (new code) or stop listening."""
         self.name = name
@@ -171,6 +214,7 @@ class PetChat(QObject):
             return
         self._stream = s = _Stream(channel)
         threading.Thread(target=self._listen, args=(s,), name="pet-chat", daemon=True).start()
+        threading.Thread(target=self._beat, args=(s,), name="pet-chat-beat", daemon=True).start()
         log.info("pet chat on")
 
     def stop(self) -> None:
@@ -194,15 +238,30 @@ class PetChat(QObject):
         return True
 
     def _post(self, topic: str, token: str) -> None:
+        self.sent.emit(self._post_token(topic, token, quiet=False))
+
+    def _post_token(self, topic: str, token: str, quiet: bool) -> bool:
         req = urllib.request.Request(f"{SERVER}/{topic}", data=token.encode(), method="POST",
                                      headers={"User-Agent": _USER_AGENT, "Cache": "yes"})
         try:
             with urllib.request.urlopen(req, timeout=SEND_TIMEOUT_S) as r:
-                ok = 200 <= r.status < 300
+                return 200 <= r.status < 300
         except Exception as e:
-            log.warning("pet chat: sending failed (%s)", type(e).__name__)
-            ok = False
-        self.sent.emit(ok)
+            if not quiet:       # heartbeats fail silently; they retry on their own
+                log.warning("pet chat: sending failed (%s)", type(e).__name__)
+            return False
+
+    def _beat(self, s: _Stream) -> None:
+        """Announce "I'm here" on connect and every PRESENCE_BEAT_S, so friends can count us."""
+        while not s.stop.is_set():
+            self._send_beat(s)
+            s.stop.wait(PRESENCE_BEAT_S)
+
+    def _send_beat(self, s: _Stream) -> None:
+        if s.stop.is_set():
+            return
+        token = seal(s.channel.key, make_beat(self.sender_id, self.name, time.time()))
+        self._post_token(s.channel.topic, token, quiet=True)
 
     def _listen(self, s: _Stream) -> None:
         since = str(int(time.time()) - 60)
@@ -243,8 +302,35 @@ class PetChat(QObject):
         if len(self._seen) > 1000:      # old ids can't come back (`since` moves on)
             self._seen.clear()
         self._seen.add(mid)
-        got = accept(unseal(s.channel.key, str(event.get("message", ""))), self.sender_id, time.time())
+        now = time.time()
+        payload = unseal(s.channel.key, str(event.get("message", "")))
+        sender = present_sender(payload, self.sender_id, now)
+        if sender is not None and self._mark_present(s, sender):
+            self._reply_to_newcomer(s)      # a new pet appeared: let it see us quickly
+        got = accept(payload, self.sender_id, now)
         if got is not None:
             log.info("pet chat: message received")
             self.received.emit(*got)
         return mid or None
+
+    def _mark_present(self, s: _Stream, sender: str) -> bool:
+        """Record that `sender` is here; return True if it wasn't counted a moment ago."""
+        mono = time.monotonic()
+        with s.lock:
+            was_here = mono - s.present.get(sender, -1e18) <= PRESENCE_TTL_S
+            s.present[sender] = mono
+        return not was_here
+
+    def _reply_to_newcomer(self, s: _Stream) -> None:
+        mono = time.monotonic()
+        with s.lock:
+            if mono - s.last_reply < _REPLY_GAP_S:      # rate-limit, so a join isn't a beat storm
+                return
+            s.last_reply = mono
+        delay = random.uniform(0.3, 2.0)                # spread replies so they don't collide
+        threading.Thread(target=self._delayed_beat, args=(s, delay),
+                         name="pet-chat-hello", daemon=True).start()
+
+    def _delayed_beat(self, s: _Stream, delay: float) -> None:
+        if not s.stop.wait(delay):      # wait returns True only if we were stopped meanwhile
+            self._send_beat(s)

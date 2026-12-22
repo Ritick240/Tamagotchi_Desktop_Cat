@@ -121,7 +121,9 @@ class ByteApp(QObject):
         dnd.triggered.connect(self.toggle_dnd)
         self.surprises.fill_timer_menu(menu)
         if self.chat.active and not self.window.is_ghost:
-            menu.addAction("Send message…").triggered.connect(self.send_chat_message)
+            n = self.chat.online
+            label = f"Send message… ({n} on this code)" if n > 1 else "Send message…"
+            menu.addAction(label).triggered.connect(self.send_chat_message)
         menu.addAction("Settings…").triggered.connect(self.open_settings)
 
     def _fill_tray(self, menu: QMenu) -> None:
@@ -197,7 +199,10 @@ class ByteApp(QObject):
     def send_chat_message(self) -> None:
         box = QInputDialog()
         box.setWindowTitle(f"Message from {PET_NAME}")
-        box.setLabelText(f"Message for your friend (up to {CHAT_MAX_TEXT} characters):")
+        n = self.chat.online
+        here = (f"{n} pets are on this code right now (including you)." if n > 1
+                else "You're the only one on this code right now.")
+        box.setLabelText(f"Message for your friends (up to {CHAT_MAX_TEXT} characters):\n{here}")
         box.setTextValue("")
         line = box.findChild(QLineEdit)
         if line is not None:

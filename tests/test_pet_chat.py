@@ -7,8 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from byte_pet import pet_chat
-from byte_pet.pet_chat import (MAX_TEXT, PetChat, accept, code_ok, derive, make_payload,
-                               new_code, normalize_code, seal, unseal)
+from byte_pet.pet_chat import (MAX_TEXT, PetChat, accept, code_ok, derive, make_beat,
+                               make_payload, new_code, normalize_code, present_sender, seal,
+                               unseal)
 from byte_pet.settings import Settings, load_settings
 
 CODE = "ABCDE-FGHIJ-KLMNO-PQRST"
@@ -63,6 +64,19 @@ def test_accept_rules():
     long = make_payload("them", "N" * 50, "\x07ab\ncd" + "z" * 500, now)
     name, text = accept(long, "me", now)
     assert len(name) == 20 and len(text) == MAX_TEXT and text.startswith("ab cd")
+
+
+def test_beats_count_as_presence_but_not_messages():
+    now = 1_000_000.0
+    beat = make_beat("them", "Ritu", now)
+    assert beat["kind"] == "hi" and "text" not in beat
+    assert accept(beat, "me", now) is None                    # a heartbeat is never a message
+    assert present_sender(beat, "me", now) == "them"          # but it marks them present
+    assert present_sender(beat, "them", now) is None          # not myself
+    assert present_sender(beat, "me", now + 80) is None       # stale beat doesn't count
+    assert present_sender(make_payload("them", "R", "hi", now), "me", now) == "them"  # msgs too
+    assert present_sender({"v": 1, "from": "", "ts": now}, "me", now) is None
+    assert present_sender(None, "me", now) is None
 
 
 def test_chat_settings():
@@ -149,9 +163,10 @@ def test_two_pets_talk_through_the_relay(qapp, monkeypatch):
     got_stranger = []
     stranger.received.connect(lambda n, t: got_stranger.append((n, t)))
     try:
+        stranger_code = new_code()
         mine.configure(True, CODE, "Me")
         theirs.configure(True, CODE.lower(), "Pal")
-        stranger.configure(True, new_code(), "Eve")
+        stranger.configure(True, stranger_code, "Eve")
         time.sleep(0.3)
         assert mine.send("hi pal")
         assert _wait(qapp, lambda: got_theirs and sent)
@@ -163,7 +178,10 @@ def test_two_pets_talk_through_the_relay(qapp, monkeypatch):
         # only ciphertext reaches the relay
         stored = json.dumps(relay.messages)
         assert "hi pal" not in stored and "hey!" not in stored
-        assert list(relay.messages) == [derive(CODE).topic]
+        # my pet and my friend share one topic; the stranger's code maps to a different one
+        assert derive(CODE).topic in relay.messages
+        assert derive(CODE).topic != derive(stranger_code).topic
+        assert set(relay.messages) <= {derive(CODE).topic, derive(stranger_code).topic}
     finally:
         for c in (mine, theirs, stranger):
             c.stop()
@@ -175,6 +193,42 @@ def test_short_code_keeps_chat_off(qapp):
     c = PetChat("me")
     c.configure(True, "short", "Me")
     assert not c.active and not c.send("hi")
+    assert c.online == 0                                # no code: nobody, not even you
+
+
+def test_online_counts_distinct_present_pets():
+    from byte_pet.pet_chat import _Stream, PRESENCE_TTL_S
+    ch = derive(CODE)
+    c = PetChat("me")
+    c._stream = s = _Stream(ch)
+    assert c.online == 1                                # just you, before anyone is heard from
+    for line in (json.dumps({"id": "a", "event": "message",
+                             "message": seal(ch.key, make_beat("pal", "Pal", time.time()))}),
+                 json.dumps({"id": "b", "event": "message",
+                             "message": seal(ch.key, make_beat("ann", "Ann", time.time()))})):
+        c._handle_line(s, line.encode())
+    assert c.online == 3                                # you + Pal + Ann
+    with s.lock:                                        # Pal goes quiet beyond the TTL
+        s.present["pal"] -= PRESENCE_TTL_S + 1
+    assert c.online == 2                                # you + Ann
+    beat = json.dumps({"id": "c", "event": "message",
+                       "message": seal(ch.key, make_beat("me", "Me", time.time()))})
+    c._handle_line(s, beat.encode())
+    assert c.online == 2                                # my own heartbeat doesn't double-count me
+
+
+def test_handle_beat_marks_present_without_a_message(qapp):
+    from byte_pet.pet_chat import _Stream
+    ch = derive(CODE)
+    c = PetChat("me")
+    got = []
+    c.received.connect(lambda n, t: got.append(t))
+    c._stream = s = _Stream(ch)
+    line = json.dumps({"id": "x", "event": "message",
+                       "message": seal(ch.key, make_beat("pal", "Pal", time.time()))})
+    assert c._handle_line(s, line.encode()) == "x"
+    qapp.processEvents()
+    assert got == [] and c.online == 2                 # presence up, but no bubble shown
 
 
 def test_send_failure_reports(qapp, monkeypatch):
