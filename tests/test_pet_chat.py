@@ -69,7 +69,7 @@ def test_accept_rules():
 def test_beats_count_as_presence_but_not_messages():
     now = 1_000_000.0
     beat = make_beat("them", "Ritu", now)
-    assert beat["kind"] == "hi" and "text" not in beat
+    assert "text" not in beat                                 # a heartbeat carries no message
     assert accept(beat, "me", now) is None                    # a heartbeat is never a message
     assert present_sender(beat, "me", now) == "them"          # but it marks them present
     assert present_sender(beat, "them", now) is None          # not myself
