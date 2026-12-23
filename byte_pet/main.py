@@ -26,6 +26,7 @@ from .pet import Pet
 from .overlay import assert_topmost
 from .laser import LaserToy
 from .yarn import YarnToy
+from .minigame_window import MinigameWindow
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
@@ -82,6 +83,7 @@ class ByteApp(QObject):
         self.window.scratched.connect(self._on_scratched)
         self.laser: LaserToy | None = None
         self.yarn: YarnToy | None = None
+        self.minigame: MinigameWindow | None = None
         self._session_catches = 0
         self._session_swats = 0
         self._toy_watch = QTimer(self)
@@ -106,6 +108,7 @@ class ByteApp(QObject):
         app.aboutToQuit.connect(self.scratch_marks.clear)
         app.aboutToQuit.connect(self.stop_laser)
         app.aboutToQuit.connect(self.stop_yarn)
+        app.aboutToQuit.connect(self._close_minigame)
 
     def show_pet(self) -> None:
         """Another launch asked us to show up."""
@@ -221,6 +224,8 @@ class ByteApp(QObject):
             menu.addAction("Laser pointer").triggered.connect(self.start_laser)
             if "yarn_ball" in self.window.sheet.toys:
                 menu.addAction("Yarn ball").triggered.connect(self.start_yarn)
+        menu.addSeparator()
+        menu.addAction("Treat catch 🐟…").triggered.connect(self.start_minigame)
 
     def start_laser(self) -> None:
         if self.laser is not None or "laser_dot" not in self.window.sheet.toys:
@@ -297,6 +302,31 @@ class ByteApp(QObject):
             self.yarn.pop_heart(g.center().x(), g.top())
         else:
             self.yarn.kick(direction)
+
+    # -- minigame -----------------------------------------------------------------------------
+    def start_minigame(self) -> None:
+        if self.minigame is not None:                 # already open: just bring it forward
+            self.minigame.raise_()
+            self.minigame.activateWindow()
+            return
+        self.minigame = MinigameWindow()
+        self.minigame.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.minigame.finished.connect(self._on_minigame_done)
+        self.minigame.destroyed.connect(self._minigame_closed)
+        self.minigame.start()
+
+    def _minigame_closed(self) -> None:
+        self.minigame = None
+
+    def _close_minigame(self) -> None:
+        if self.minigame is not None:
+            self.minigame.close()
+
+    def _on_minigame_done(self, score: int) -> None:
+        gain = self.pet.needs.minigame_reward(score, time.time())
+        self.pet.refresh_mood()
+        if gain > 0:
+            self.speech.say_note(f"caught {score}! 🐟", 4)
 
     # -- app reactions ------------------------------------------------------------------------
     def _on_app_remark(self, category: str) -> None:

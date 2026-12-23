@@ -238,3 +238,13 @@ def test_toy_swat_costs_energy_and_a_reward_adds_happiness():
     assert n.energy == 50.0 - TOY_SWAT_ENERGY and n.happiness == 50.0
     n.toy_swat(reward=True, now=0.0)
     assert n.happiness == 50.0 + TOY_SWAT_HAPPINESS
+
+
+def test_minigame_reward_adds_capped_happiness_by_score():
+    from byte_pet.needs import MINIGAME_HAPPINESS_MAX, MINIGAME_HAPPINESS_PER
+    n = _N.new(0.0)
+    n.happiness = 50.0
+    assert n.minigame_reward(0, 0.0) == 0 and n.happiness == 50.0        # no catches, no change
+    gain = n.minigame_reward(5, 0.0)
+    assert gain == 5 * MINIGAME_HAPPINESS_PER and n.happiness == 60.0
+    assert n.minigame_reward(100, 0.0) == MINIGAME_HAPPINESS_MAX         # capped

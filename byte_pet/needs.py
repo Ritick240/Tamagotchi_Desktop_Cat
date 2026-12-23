@@ -44,6 +44,8 @@ TOY_POUNCE_ENERGY = 2.0            # energy spent per pounce while playing with 
 TOY_CATCH_HAPPINESS = 5.0          # happiness gained when a pounce scores a catch
 TOY_SWAT_ENERGY = 1.0              # energy spent per swat while playing with the yarn ball
 TOY_SWAT_HAPPINESS = 3.0           # happiness gained per swat (capped per session by the app)
+MINIGAME_HAPPINESS_PER = 2.0       # happiness per treat caught in the minigame...
+MINIGAME_HAPPINESS_MAX = 25.0      # ...capped per round
 
 SAD_BELOW = 30.0                   # sad when happiness is below this...
 LONELY_AFTER_S = 2 * HOUR          # ...or after this long (app running) without feed/play/click
@@ -223,6 +225,13 @@ class Needs:
         self.energy = _clamp(self.energy - TOY_SWAT_ENERGY)
         if reward:
             self.happiness = _clamp(self.happiness + TOY_SWAT_HAPPINESS)
+
+    def minigame_reward(self, score: int, now: float) -> float:
+        """Finished a minigame round: cheer the pet up by the score (capped). Returns the gain."""
+        self.update(now)
+        gain = min(MINIGAME_HAPPINESS_MAX, max(0, score) * MINIGAME_HAPPINESS_PER)
+        self.happiness = _clamp(self.happiness + gain)
+        return gain
 
     def cheer_up(self) -> None:
         """Feeding or playing clears sadness, even if the action alone wouldn't."""

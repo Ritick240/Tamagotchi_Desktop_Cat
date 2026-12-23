@@ -18,6 +18,8 @@ unless you turn it on.
 - **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
 - **Toys.** Play ▸ Laser pointer sends a red dot across your screen for Miso to stalk and pounce
   on; Play ▸ Yarn ball drops a ball you can throw around for Miso to chase, swat and bat about.
+- **Minigame.** Play ▸ Treat catch — a quick 30-second round where treats fall and you click them
+  before they land; the more you catch, the happier Miso gets.
 - **Notices your computer.** Types along when you type, puts on headphones (and sometimes
   dances) while music plays or a music app like Spotify is open, watches
   full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
@@ -66,8 +68,8 @@ Most options are in **Settings…** (tray menu or right-click Miso) and are save
 - Miso lands on the **top edge of windows** and **rides** them when you move the window. If the
   window closes, minimizes, maximizes or gets covered, Miso falls.
 - **Click**: a pat and a happy hop (wakes Miso up if asleep). **Double-click**: stats panel.
-- **Right-click** (or use the tray menu): **Feed**, **Play ▸** (**Laser pointer**, **Yarn ball**
-  or **Chase cursor**), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes),
+- **Right-click** (or use the tray menu): **Feed**, **Play ▸** (**Laser pointer**, **Yarn ball**,
+  **Treat catch 🐟** or **Chase cursor**), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes),
   and — with [Pet chat](#pet-chat) on — **Send message…** and **Poke 👋**. The tray icon also has
   Show/Hide and Quit.
 - **Play ▸ Laser pointer**: a red dot follows your mouse (clicking still works everywhere) and
