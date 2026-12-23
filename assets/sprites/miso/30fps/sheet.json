@@ -121,6 +121,36 @@
       "duration_ms": 2600,
       "loop": false
     },
+    "stalk": {
+      "image": "stalk.png",
+      "frames": 30,
+      "duration_ms": 1000,
+      "loop": true
+    },
+    "run": {
+      "image": "run.png",
+      "frames": 15,
+      "duration_ms": 500,
+      "loop": true
+    },
+    "pounce": {
+      "image": "pounce.png",
+      "frames": 27,
+      "duration_ms": 900,
+      "loop": false
+    },
+    "bat": {
+      "image": "bat.png",
+      "frames": 30,
+      "duration_ms": 1000,
+      "loop": true
+    },
+    "play_yarn": {
+      "image": "play_yarn.png",
+      "frames": 60,
+      "duration_ms": 2000,
+      "loop": true
+    },
     "dance": {
       "image": "dance.png",
       "frames": 48,
@@ -168,6 +198,36 @@
       ],
       "loop": false,
       "note": "not time-based: pick frame by direction to cursor"
+    }
+  },
+  "toys": {
+    "laser_dot": {
+      "image": "toys/laser_dot.png",
+      "frames": 15,
+      "frame_width": 24,
+      "frame_height": 24,
+      "duration_ms": 500,
+      "loop": true,
+      "anchor": "center = laser position (mouse cursor)"
+    },
+    "yarn_ball": {
+      "image": "toys/yarn_ball.png",
+      "frames": 24,
+      "frame_width": 32,
+      "frame_height": 32,
+      "loop": true,
+      "rolling": true,
+      "note": "pick frame by distance rolled: frame = int(distance_px / (pi * 22) * frames) % frames; reverse order when rolling left. Ball diameter is 22 px at 1x.",
+      "anchor": "bottom center rests on the ground"
+    },
+    "heart_pop": {
+      "image": "toys/heart_pop.png",
+      "frames": 24,
+      "frame_width": 24,
+      "frame_height": 28,
+      "duration_ms": 800,
+      "loop": false,
+      "note": "spawn above the pet's head on a catch"
     }
   },
   "overlays": {

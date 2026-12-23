@@ -8,7 +8,9 @@ from byte_pet.sprite import SpriteSheet, frame_index, sprite_dir
 EXPECTED_ANIMS = {"bored", "celebrate", "coffee", "curious", "dance", "drag", "eat", "fall",
                   "friend_walk", "friend_wave", "ghost", "greet", "idle", "look", "music",
                   "reading", "sad", "scratch", "sleep", "startled", "tired", "typing",
-                  "waiting", "walk", "watching"}
+                  "waiting", "walk", "watching",
+                  "stalk", "run", "pounce", "bat", "play_yarn"}   # play / toy animations
+EXPECTED_TOYS = {"laser_dot", "yarn_ball", "heart_pop"}
 
 
 @pytest.mark.parametrize("fps", [30, 60])
@@ -24,6 +26,21 @@ def test_sheet_loads_all_animations(qapp, fps):
         assert anim.frames[0].width() == 64 and anim.frames[0].height() == 74
     assert sheet.ground_y == 66
     assert not sheet["eat"].loop and sheet["walk"].loop
+    assert not sheet["pounce"].loop and sheet["stalk"].loop     # one-shot leap vs looping crouch
+
+
+@pytest.mark.parametrize("fps", [30, 60])
+def test_sheet_loads_toys_with_their_own_frame_size(qapp, fps):
+    sheet = SpriteSheet(sprite_dir(fps))
+    meta = json.loads((sprite_dir(fps) / "sheet.json").read_text())
+    assert set(sheet.toys) == EXPECTED_TOYS
+    for name, toy in sheet.toys.items():
+        spec = meta["toys"][name]
+        assert toy.n_frames == spec["frames"]
+        assert toy.frames[0].width() == spec["frame_width"]
+        assert toy.frames[0].height() == spec["frame_height"]
+    assert not sheet["pounce"].loop                             # (toys are separate from anims)
+    assert sheet.toys["laser_dot"].loop and not sheet.toys["heart_pop"].loop
 
 
 @pytest.mark.parametrize("scale,dpr,expected_px,expected_logical", [

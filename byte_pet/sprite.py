@@ -113,8 +113,10 @@ class SpriteSheet:
         self.ground_y: int = int(meta["ground_y"])
         self.scale = scale
         self.dpr = dpr
-        size_px = (round(self.frame_width * scale * dpr), round(self.frame_height * scale * dpr))
         self.animations: dict[str, Animation] = {}
+        # toys (laser dot, yarn ball, catch-reward heart): their own small frame size, their
+        # own window, animated like the pet but not part of the pet's animation set
+        self.toys: dict[str, Animation] = {}
         # still images that live in their own window (e.g. scratch marks), scaled like frames
         self.overlays: dict[str, QPixmap] = {}
         for name, o in meta.get("overlays", {}).items():
@@ -126,23 +128,29 @@ class SpriteSheet:
             self.overlays[name] = _build_pixmaps(
                 [img], (round(ow * scale * dpr), round(oh * scale * dpr)), dpr)[0]
         for name, a in meta["animations"].items():
-            strip = QImage(str(directory / a["image"]))
-            if strip.isNull():
-                raise FileNotFoundError(f"cannot load sprite strip {directory / a['image']}")
-            strip = strip.convertToFormat(QImage.Format.Format_ARGB32)
-            n = int(a["frames"])
-            if strip.width() != n * self.frame_width or strip.height() != self.frame_height:
-                raise ValueError(
-                    f"{a['image']}: expected {n}x{self.frame_width}x{self.frame_height}, "
-                    f"got {strip.width()}x{strip.height()}")
-            images = [strip.copy(i * self.frame_width, 0, self.frame_width, self.frame_height)
-                      for i in range(n)]
-            # directional sheets (e.g. `look`) have no duration; give them a nominal one
-            duration = float(a.get("duration_ms", n * 1000 / self.fps))
-            self.animations[name] = Animation(
-                name=name, duration_ms=duration, loop=bool(a.get("loop", True)),
-                images=images, frames=_build_pixmaps(images, size_px, dpr),
-                _scale_px=size_px, _dpr=dpr, order=tuple(a.get("order", ())))
+            self.animations[name] = self._load_strip(name, a, self.frame_width, self.frame_height)
+        for name, t in meta.get("toys", {}).items():
+            self.toys[name] = self._load_strip(
+                name, t, int(t["frame_width"]), int(t["frame_height"]))
+
+    def _load_strip(self, name: str, a: dict, fw: int, fh: int) -> Animation:
+        """One horizontal PNG strip (pet animation or toy) -> a scaled `Animation`."""
+        strip = QImage(str(self.directory / a["image"]))
+        if strip.isNull():
+            raise FileNotFoundError(f"cannot load sprite strip {self.directory / a['image']}")
+        strip = strip.convertToFormat(QImage.Format.Format_ARGB32)
+        n = int(a["frames"])
+        if strip.width() != n * fw or strip.height() != fh:
+            raise ValueError(f"{a['image']}: expected {n}x{fw}x{fh}, "
+                             f"got {strip.width()}x{strip.height()}")
+        images = [strip.copy(i * fw, 0, fw, fh) for i in range(n)]
+        size_px = (round(fw * self.scale * self.dpr), round(fh * self.scale * self.dpr))
+        # directional sheets (e.g. `look`) have no duration; give them a nominal one
+        duration = float(a.get("duration_ms", n * 1000 / self.fps))
+        return Animation(
+            name=name, duration_ms=duration, loop=bool(a.get("loop", True)),
+            images=images, frames=_build_pixmaps(images, size_px, self.dpr),
+            _scale_px=size_px, _dpr=self.dpr, order=tuple(a.get("order", ())))
 
     def __getitem__(self, name: str) -> Animation:
         return self.animations[name]
