@@ -35,7 +35,7 @@ import random
 from dataclasses import dataclass
 from enum import IntEnum
 
-from .play import ToyPlay
+from .play import ToyPlay, YarnPlay
 
 
 class Priority(IntEnum):
@@ -120,7 +120,7 @@ class BrainInputs:
     happiness: float = 80.0
     x: float = 0.0              # the pet's feet x (for play)
     cursor_x: float | None = None   # the chase target's x (the cursor, or a toy)
-    play_toy: bool = False          # playing with a toy: stalk/run/pounce instead of a plain chase
+    toy: str = ""                   # "" plain chase | "laser" (stalk/pounce) | "yarn" (run/bat)
     # system awareness
     napping: bool = False       # you've been away for a while
     sweaty: bool = False        # CPU has been very busy
@@ -147,8 +147,10 @@ class BrainOutput:
     priority: Priority = Priority.WANDER
     hop: bool = False  # one-shot request: jump now (if standing)
     anim_speed: float = 1.0   # animation playback rate (typing follows your pace)
-    pounced: bool = False     # a toy pounce just landed (app applies the energy cost)
+    pounced: bool = False     # a laser pounce just landed (app applies the energy cost)
     caught: bool = False      # ...and it scored a catch (app shows a heart, adds happiness)
+    swatted: bool = False     # a yarn swat just connected (app tires the pet, adds happiness)
+    carrying: bool = False    # ...as a hug (the ball stays put); else knock it away `direction`
 
 
 class Brain:
@@ -163,6 +165,7 @@ class Brain:
         self._play_until = -1e18
         self._next_play_hop = -1e18
         self._toy_play = ToyPlay()
+        self._yarn_play = YarnPlay(self._rng)
         self._startled_until = -1e18
         self._dance_until = -1e18
         self._next_dance_roll = -1e18
@@ -197,6 +200,13 @@ class Brain:
         self._play_until = now + duration_s
         self._next_play_hop = now
         self._toy_play.reset()
+        self._yarn_play.reset()
+
+    def extend_play(self, now: float, duration_s: float) -> None:
+        """Keep a running play session alive (e.g. the yarn ball was just touched) without
+        resetting the play state machines. No-op if not currently playing."""
+        if self.playing:
+            self._play_until = now + duration_s
 
     def stop_play(self) -> None:
         self._play_until = -1e18
@@ -316,15 +326,19 @@ class Brain:
         return self._wander(i, now, Priority.WANDER)
 
     def _out(self, anim: str, prio: Priority, speed: float = 0.0, hop: bool = False,
-             anim_speed: float = 1.0, pounced: bool = False, caught: bool = False) -> BrainOutput:
-        return BrainOutput(anim, self._direction, speed, prio, hop, anim_speed, pounced, caught)
+             anim_speed: float = 1.0, pounced: bool = False, caught: bool = False,
+             swatted: bool = False, carrying: bool = False) -> BrainOutput:
+        return BrainOutput(anim, self._direction, speed, prio, hop, anim_speed,
+                           pounced, caught, swatted, carrying)
 
     def _play(self, i: BrainInputs, now: float) -> BrainOutput:
         if i.cursor_x is None:
             return self._out("idle", Priority.PLAY)
         dx = i.cursor_x - i.x
-        if i.play_toy:
-            return self._play_toy(i, dx, now)
+        if i.toy == "laser":
+            return self._play_laser(i, dx, now)
+        if i.toy == "yarn":
+            return self._play_yarn(i, dx, now)
         if abs(dx) <= PLAY_CATCH_PX:
             hop = now >= self._next_play_hop
             if hop:
@@ -335,8 +349,8 @@ class Brain:
             return self._out("waiting", Priority.PLAY)   # can't reach: wave at the cursor
         return self._out("walk", Priority.PLAY, speed=self.walk_speed * PLAY_SPEED_FACTOR)
 
-    def _play_toy(self, i: BrainInputs, dx: float, now: float) -> BrainOutput:
-        """Chase / stalk / pounce at a toy (the laser dot). `ToyPlay` decides; we move the pet."""
+    def _play_laser(self, i: BrainInputs, dx: float, now: float) -> BrainOutput:
+        """Chase / stalk / pounce at the laser dot. `ToyPlay` decides; we move the pet."""
         step = self._toy_play.step(dx, now)
         if dx:
             self._direction = RIGHT if dx > 0 else LEFT
@@ -345,6 +359,17 @@ class Brain:
         speed = 0.0 if at_edge else self.walk_speed * step.speed_factor
         return self._out(step.anim, Priority.PLAY, speed=speed,
                          pounced=step.pounced, caught=step.caught)
+
+    def _play_yarn(self, i: BrainInputs, dx: float, now: float) -> BrainOutput:
+        """Run to the yarn ball and swat it. `YarnPlay` decides; we move the pet."""
+        step = self._yarn_play.step(dx, now)
+        if dx:
+            self._direction = RIGHT if dx > 0 else LEFT
+        at_edge = ((self._direction == LEFT and i.at_left_edge)
+                   or (self._direction == RIGHT and i.at_right_edge))
+        speed = 0.0 if at_edge else self.walk_speed * step.speed_factor
+        return self._out(step.anim, Priority.PLAY, speed=speed,
+                         swatted=step.swatted, carrying=step.carrying)
 
     def _wander(self, i: BrainInputs, now: float, prio: Priority, idle_anim: str = "idle",
                 walk_anim: str = "walk", speed_factor: float = 1.0,

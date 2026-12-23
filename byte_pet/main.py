@@ -23,6 +23,7 @@ from .notify import Notifier
 from .pet import Pet
 from .overlay import assert_topmost
 from .laser import LaserToy
+from .yarn import YarnToy
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
@@ -39,11 +40,13 @@ from .world import World
 
 CHAT_SHOW_S = 12.0     # how long a friend's message stays in the bubble
 LASER_SECONDS = 60.0   # a laser play session ends after this long
-MAX_SESSION_CATCHES = 4   # happiness from catches is capped (+5 each) at one session
+MAX_SESSION_CATCHES = 4   # happiness from laser catches is capped (+5 each) at one session
+YARN_IDLE_S = 120.0    # the yarn ball disappears after this long with nobody touching it
+MAX_SESSION_SWATS = 8     # happiness from yarn swats is capped (+3 each) at one session
 
 log = logging.getLogger("byte_pet")
 SHOW_POLL_MS = 500     # how often to check whether a second launch asked us to show up
-LASER_WATCH_MS = 200   # how often to notice a laser session ended (timeout / too tired)
+TOY_WATCH_MS = 200     # how often to notice a toy session ended (timeout / too tired)
 
 
 class ByteApp(QObject):
@@ -75,11 +78,14 @@ class ByteApp(QObject):
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)
         self.laser: LaserToy | None = None
+        self.yarn: YarnToy | None = None
         self._session_catches = 0
-        self._laser_watch = QTimer(self)
-        self._laser_watch.setInterval(LASER_WATCH_MS)
-        self._laser_watch.timeout.connect(self._check_laser)
+        self._session_swats = 0
+        self._toy_watch = QTimer(self)
+        self._toy_watch.setInterval(TOY_WATCH_MS)
+        self._toy_watch.timeout.connect(self._check_toy)
         self.window.pounced.connect(self._on_pounce)
+        self.window.swatted.connect(self._on_swat)
         self.pet.play_extras = self._fill_play
         self.chat = PetChat(load_sender_id(self.app_dir / "chat_id"), parent=app)
         self.chat.received.connect(self._on_chat_message)
@@ -96,6 +102,7 @@ class ByteApp(QObject):
         app.aboutToQuit.connect(self.chat.stop)
         app.aboutToQuit.connect(self.scratch_marks.clear)
         app.aboutToQuit.connect(self.stop_laser)
+        app.aboutToQuit.connect(self.stop_yarn)
 
     def show_pet(self) -> None:
         """Another launch asked us to show up."""
@@ -205,8 +212,12 @@ class ByteApp(QObject):
     def _fill_play(self, menu: QMenu) -> None:
         if self.laser is not None:
             menu.addAction("Put the laser away").triggered.connect(self.stop_laser)
+        elif self.yarn is not None:
+            menu.addAction("Put the yarn away").triggered.connect(self.stop_yarn)
         else:
             menu.addAction("Laser pointer").triggered.connect(self.start_laser)
+            if "yarn_ball" in self.window.sheet.toys:
+                menu.addAction("Yarn ball").triggered.connect(self.start_yarn)
 
     def start_laser(self) -> None:
         if self.laser is not None or "laser_dot" not in self.window.sheet.toys:
@@ -215,23 +226,51 @@ class ByteApp(QObject):
             self.speech.say_note("too sleepy to play 😴", 3)
             return
         self._session_catches = 0
-        self.window.play_toy = True
+        self.window.toy_kind = "laser"
         self.laser = LaserToy(self.window.sheet)
-        self._laser_watch.start()
+        self._toy_watch.start()
 
     def stop_laser(self) -> None:
         if self.laser is None:
             return
-        self._laser_watch.stop()
-        self.window.play_toy = False
+        self._toy_watch.stop()
+        self.window.toy_kind = ""
         self.pet.stop_toy_play()
         self.laser.stop()
         self.laser = None
 
-    def _check_laser(self) -> None:
-        # the session ended on its own (60 s elapsed, or the pet got too tired and flopped)
+    def start_yarn(self) -> None:
+        if self.yarn is not None or "yarn_ball" not in self.window.sheet.toys:
+            return
+        if not self.pet.start_toy_play(YARN_IDLE_S):
+            self.speech.say_note("too sleepy to play 😴", 3)
+            return
+        self._session_swats = 0
+        self.window.toy_kind = "yarn"
+        # drop the ball a little to one side of the pet so he trots over to it
+        g = self.window.frameGeometry()
+        feet = (float(g.center().x()) + 140.0, float(self.window.body.y))
+        self.yarn = YarnToy(self.window.sheet, self.window.world, feet)
+        self.window.toy_x_getter = lambda: self.yarn.center_x if self.yarn else 0.0
+        self._toy_watch.start()
+
+    def stop_yarn(self) -> None:
+        if self.yarn is None:
+            return
+        self._toy_watch.stop()
+        self.window.toy_kind = ""
+        self.window.toy_x_getter = None
+        self.pet.stop_toy_play()
+        self.yarn.stop()
+        self.yarn = None
+
+    def _check_toy(self) -> None:
+        # a session ends when the pet stops playing (too tired), or the yarn sits untouched
         if self.laser is not None and not self.window.brain.playing:
             self.stop_laser()
+        if self.yarn is not None:
+            if not self.window.brain.playing or self.yarn.idle_for(time.monotonic()) > YARN_IDLE_S:
+                self.stop_yarn()
 
     def _on_pounce(self, caught: bool) -> None:
         if self.laser is None:
@@ -242,6 +281,19 @@ class ByteApp(QObject):
             self._session_catches += 1
             g = self.window.frameGeometry()
             self.laser.pop_heart(g.center().x(), g.top())
+
+    def _on_swat(self, direction: int, carrying: bool) -> None:
+        if self.yarn is None:
+            return
+        self.window.brain.extend_play(time.monotonic(), YARN_IDLE_S)   # keep playing while active
+        reward = self._session_swats < MAX_SESSION_SWATS
+        self.pet.needs.toy_swat(reward, time.time())
+        self._session_swats += 1
+        if carrying:                                  # a hug: cuddle the ball, don't knock it
+            g = self.window.frameGeometry()
+            self.yarn.pop_heart(g.center().x(), g.top())
+        else:
+            self.yarn.kick(direction)
 
     # -- pet chat -----------------------------------------------------------------------------
     def _configure_chat(self) -> None:

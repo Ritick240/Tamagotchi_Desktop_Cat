@@ -488,10 +488,10 @@ def test_toy_play_chases_a_far_toy_then_pounces_at_a_near_one():
     from byte_pet.play import POUNCE_RANGE_PX
     b = Brain(40.0)
     b.start_play(0.0, duration_s=60.0)
-    far = BrainInputs(play_toy=True, x=0.0, cursor_x=POUNCE_RANGE_PX + 300, energy=80)
+    far = BrainInputs(toy="laser", x=0.0, cursor_x=POUNCE_RANGE_PX + 300, energy=80)
     out = b.update(far, 0.0)
     assert out.anim == "run" and out.speed > 0 and out.priority == Priority.PLAY
-    near = BrainInputs(play_toy=True, x=0.0, cursor_x=30.0, energy=80)
+    near = BrainInputs(toy="laser", x=0.0, cursor_x=30.0, energy=80)
     landed = None
     t = 0.1
     while t < 20.0:
@@ -509,3 +509,32 @@ def test_a_plain_chase_is_unaffected_by_the_toy_machine():
     b.start_play(0.0)
     out = b.update(BrainInputs(x=0.0, cursor_x=5.0, energy=80), 0.0)   # no play_toy
     assert out.anim == "celebrate" and not out.pounced        # the old close-range behaviour
+
+
+def test_toy_yarn_runs_to_a_far_ball_then_swats_a_near_one():
+    from byte_pet.play import BAT_RANGE_PX
+    b = Brain(40.0)
+    b.start_play(0.0, duration_s=120.0)
+    far = BrainInputs(toy="yarn", x=0.0, cursor_x=BAT_RANGE_PX + 300, energy=80)
+    out = b.update(far, 0.0)
+    assert out.anim == "run" and out.speed > 0 and out.priority == Priority.PLAY
+    near = BrainInputs(toy="yarn", x=0.0, cursor_x=20.0, energy=80)
+    landed = None
+    t = 0.1
+    while t < 20.0:
+        out = b.update(near, t)
+        if out.swatted:
+            landed = out
+            break
+        t += 0.05
+    assert landed is not None and landed.swatted and landed.direction == RIGHT
+
+
+def test_extend_play_keeps_a_session_alive_without_resetting():
+    b = Brain(40.0)
+    b.start_play(0.0, duration_s=1.0)
+    assert b.playing
+    b.extend_play(0.9, duration_s=5.0)          # refresh before it lapses
+    # at t=2.0 the original 1 s window would have closed; the refresh carries it past
+    b.update(BrainInputs(toy="yarn", x=0.0, cursor_x=20.0, energy=80), 2.0)
+    assert b.playing

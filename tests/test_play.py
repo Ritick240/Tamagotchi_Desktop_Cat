@@ -1,4 +1,6 @@
-from byte_pet.play import CATCH_EVERY, POUNCE_RANGE_PX, ToyPlay
+import random
+
+from byte_pet.play import (BAT_RANGE_PX, CATCH_EVERY, POUNCE_RANGE_PX, ToyPlay, YarnPlay)
 
 
 def test_runs_toward_a_far_toy():
@@ -55,3 +57,48 @@ def test_reset_clears_the_session():
     _run_to_next_pounce(p, 0.0)
     p.reset()
     assert p.step(POUNCE_RANGE_PX + 200, 0.0).anim == "run"   # back to chasing from scratch
+
+
+# -- yarn ball ---------------------------------------------------------------------------------
+class _Rng:
+    """A random.Random stand-in with scripted .random() / .uniform() for deterministic tests."""
+    def __init__(self, randoms): self._r = list(randoms)
+    def random(self): return self._r.pop(0)
+    def uniform(self, a, b): return (a + b) / 2
+
+
+def _run_to_next_swat(p, t, dx):
+    while t < 100.0:
+        step = p.step(dx, t)
+        if step.swatted:
+            return step, t
+        t += 0.05
+    raise AssertionError("no swat landed")
+
+
+def test_yarn_runs_to_a_far_ball():
+    p = YarnPlay(random.Random(0))
+    step = p.step(BAT_RANGE_PX + 200, 0.0)
+    assert step.anim == "run" and step.speed_factor > 1.0 and not step.swatted
+
+
+def test_yarn_swats_a_near_ball_and_knocks_it_away():
+    p = YarnPlay(_Rng([0.9]))            # 0.9 >= CUDDLE_CHANCE -> a plain swat, no hug
+    step, t = _run_to_next_swat(p, 0.0, dx=20.0)
+    assert step.anim == "bat" and step.swatted and not step.carrying
+
+
+def test_yarn_sometimes_hugs_the_ball():
+    p = YarnPlay(_Rng([0.0]))            # 0.0 < CUDDLE_CHANCE -> a hug
+    step, t = _run_to_next_swat(p, 0.0, dx=20.0)
+    assert step.swatted and step.carrying and step.anim == "play_yarn"
+    # stays hugging (play_yarn, no movement) for a few seconds
+    assert p.step(20.0, t + 0.1).anim == "play_yarn"
+    assert p.step(20.0, t + 0.1).speed_factor == 0.0
+
+
+def test_yarn_reset_clears_the_session():
+    p = YarnPlay(_Rng([0.9]))
+    _run_to_next_swat(p, 0.0, dx=20.0)
+    p.reset()
+    assert p.step(BAT_RANGE_PX + 200, 0.0).anim == "run"

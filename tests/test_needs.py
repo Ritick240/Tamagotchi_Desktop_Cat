@@ -228,3 +228,13 @@ def test_toy_pounce_costs_energy_and_a_catch_adds_happiness():
     assert n.energy == 50.0 - TOY_POUNCE_ENERGY and n.happiness == 50.0   # miss: only tires
     n.toy_pounce(caught=True, now=0.0)
     assert n.happiness == 50.0 + TOY_CATCH_HAPPINESS                      # catch: cheers
+
+
+def test_toy_swat_costs_energy_and_a_reward_adds_happiness():
+    from byte_pet.needs import TOY_SWAT_ENERGY, TOY_SWAT_HAPPINESS
+    n = _N.new(0.0)
+    n.energy, n.happiness = 50.0, 50.0
+    n.toy_swat(reward=False, now=0.0)
+    assert n.energy == 50.0 - TOY_SWAT_ENERGY and n.happiness == 50.0
+    n.toy_swat(reward=True, now=0.0)
+    assert n.happiness == 50.0 + TOY_SWAT_HAPPINESS

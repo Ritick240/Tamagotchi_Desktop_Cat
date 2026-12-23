@@ -16,7 +16,8 @@ unless you turn it on.
 - **[Pet chat](#pet-chat).** Send short, end-to-end encrypted messages to a friend's pet; they pop
   up in a speech bubble over it, and you can see how many pets are on the code.
 - **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
-- **Toys.** Play ▸ Laser pointer sends a red dot across your screen for Miso to stalk and pounce on.
+- **Toys.** Play ▸ Laser pointer sends a red dot across your screen for Miso to stalk and pounce
+  on; Play ▸ Yarn ball drops a ball you can throw around for Miso to chase, swat and bat about.
 - **Notices your computer.** Types along when you type, puts on headphones for music, watches
   full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
   busy, suggests a coffee break, and hides for games.
@@ -63,14 +64,18 @@ Most options are in **Settings…** (tray menu or right-click Miso) and are save
 - Miso lands on the **top edge of windows** and **rides** them when you move the window. If the
   window closes, minimizes, maximizes or gets covered, Miso falls.
 - **Click**: a pat and a happy hop (wakes Miso up if asleep). **Double-click**: stats panel.
-- **Right-click** (or use the tray menu): **Feed**, **Play ▸** (**Laser pointer** or **Chase
-  cursor**), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes), and — with
-  [Pet chat](#pet-chat) on — **Send message…** and **Poke 👋**. The tray icon also has
+- **Right-click** (or use the tray menu): **Feed**, **Play ▸** (**Laser pointer**, **Yarn ball**
+  or **Chase cursor**), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes),
+  and — with [Pet chat](#pet-chat) on — **Send message…** and **Poke 👋**. The tray icon also has
   Show/Hide and Quit.
 - **Play ▸ Laser pointer**: a red dot follows your mouse (clicking still works everywhere) and
   Miso stalks, chases and pounces on it. It can never quite be caught — but every so often Miso
   lands one, a little heart pops, and happiness goes up. Pouncing tires Miso; the game ends after
   a minute, when Miso gets too tired, or via **Play ▸ Put the laser away**.
+- **Play ▸ Yarn ball**: drops a yarn ball you can grab and throw — it falls, bounces and rolls
+  along the taskbar and window tops. Miso runs over and swats it, knocking it away to chase again,
+  and now and then hugs it for a happy moment. The ball leaves when Miso tires out, after a couple
+  of minutes untouched, or via **Play ▸ Put the yarn away**.
 - **Bring the cursor close** and Miso looks at it; leave it there and Miso gets curious. **Whiz
   past** (or click right next to Miso) for a startled jump, at most once every 30 seconds.
 - **Shift + right-click** for the hidden debug menu: trigger any surprise (startled, dance, friend

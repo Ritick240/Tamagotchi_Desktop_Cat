@@ -42,6 +42,8 @@ PLAY = {"happiness": +20.0, "energy": -8.0, "hunger": -4.0}
 PLAY_MIN_ENERGY = 10.0
 TOY_POUNCE_ENERGY = 2.0            # energy spent per pounce while playing with a toy
 TOY_CATCH_HAPPINESS = 5.0          # happiness gained when a pounce scores a catch
+TOY_SWAT_ENERGY = 1.0              # energy spent per swat while playing with the yarn ball
+TOY_SWAT_HAPPINESS = 3.0           # happiness gained per swat (capped per session by the app)
 
 SAD_BELOW = 30.0                   # sad when happiness is below this...
 LONELY_AFTER_S = 2 * HOUR          # ...or after this long (app running) without feed/play/click
@@ -213,6 +215,14 @@ class Needs:
         self.energy = _clamp(self.energy - TOY_POUNCE_ENERGY)
         if caught:
             self.happiness = _clamp(self.happiness + TOY_CATCH_HAPPINESS)
+
+    def toy_swat(self, reward: bool, now: float) -> None:
+        """A swat at the yarn ball: it always tires the pet a little; `reward` adds happiness
+        (the app passes False once the per-session happiness cap is reached)."""
+        self.update(now)
+        self.energy = _clamp(self.energy - TOY_SWAT_ENERGY)
+        if reward:
+            self.happiness = _clamp(self.happiness + TOY_SWAT_HAPPINESS)
 
     def cheer_up(self) -> None:
         """Feeding or playing clears sadness, even if the action alone wouldn't."""

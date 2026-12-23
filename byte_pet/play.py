@@ -1,16 +1,22 @@
-"""Pure state machine for playing with a toy (the laser dot, later the yarn ball).
+"""Pure state machines for playing with a toy: the laser dot (`ToyPlay`) and the yarn ball
+(`YarnPlay`).
 
-The pet chases a moving target; when the target comes close and holds still, the pet crouches
+Laser: the pet chases a moving target; when it comes close and holds still, the pet crouches
 (`stalk`) and then leaps (`pounce`). A laser can never truly be caught — that is the joke — so
 every `CATCH_EVERY`-th pounce is scored as a catch (a little heart, a happiness bump); the rest
 "miss" and the dot escapes. Pounces cost energy either way.
 
-Pure and time-injectable (`now` is passed in): no Qt, no clock, so it is fully unit-tested. The
-brain owns one `ToyPlay` and feeds it the horizontal gap to the toy each tick; the app turns the
-returned `pounced` / `caught` flags into stat changes and the heart effect.
+Yarn: the pet runs to the ball and swats it (`bat`); each swat knocks the ball away (the app
+applies the impulse), so the pet chases and bats again. Now and then it hugs the ball instead,
+playing `play_yarn` for a few seconds before carrying on.
+
+Pure and time-injectable (`now` is passed in): no Qt, no clock, so they are fully unit-tested.
+The brain owns one of each and feeds it the horizontal gap to the toy each tick; the app turns
+the returned flags (`pounced`/`caught`, `swatted`) into stat changes and effects.
 """
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 
 POUNCE_RANGE_PX = 110.0     # within this horizontal gap the pet stops running and stalks
@@ -87,3 +93,60 @@ class ToyPlay:
         caught = self._pounces % CATCH_EVERY == 0
         self._phase, self._phase_until = "cooldown", now + COOLDOWN_S
         return PlayStep("pounce", pounced=True, caught=caught)
+
+
+BAT_RANGE_PX = 46.0        # within this horizontal gap the pet is close enough to swat the ball
+BAT_S = 0.45               # length of a swat (matches the `bat` animation)
+YARN_COOLDOWN_S = 0.5      # brief sit after a swat before chasing again
+CUDDLE_CHANCE = 0.3        # a swat sometimes becomes a hug instead
+CUDDLE_MIN_S = 3.0         # a hug (play_yarn) lasts this long...
+CUDDLE_MAX_S = 6.0         # ...up to this long
+
+
+@dataclass
+class YarnStep:
+    anim: str                   # animation to show (run / bat / play_yarn / idle)
+    speed_factor: float = 0.0   # * walk_speed along the direction to the ball; 0 = stand still
+    swatted: bool = False       # a swat just connected this tick (knock the ball away, tire a bit)
+    carrying: bool = False      # hugging the ball (play_yarn): the app holds the ball still
+
+
+class YarnPlay:
+    """Drives one yarn session. `step(dx, now)` takes the signed gap ball_x - pet_x."""
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        self._rng = rng or random.Random()
+        self.reset()
+
+    def reset(self) -> None:
+        self._phase = "chase"
+        self._phase_until = 0.0
+
+    def step(self, dx: float, now: float) -> YarnStep:
+        if self._phase == "bat":
+            return self._bat(now)
+        if self._phase == "cuddle":
+            if now < self._phase_until:
+                return YarnStep("play_yarn", carrying=True)
+            self._phase = "chase"
+        elif self._phase == "cooldown":
+            if now < self._phase_until:
+                return YarnStep("idle")
+            self._phase = "chase"
+        return self._chase(dx, now)       # "chase"
+
+    def _chase(self, dx: float, now: float) -> YarnStep:
+        if abs(dx) > BAT_RANGE_PX:        # ball is out of reach: run to it
+            return YarnStep("run", RUN_SPEED_FACTOR)
+        self._phase, self._phase_until = "bat", now + BAT_S   # close enough: wind up a swat
+        return YarnStep("bat")
+
+    def _bat(self, now: float) -> YarnStep:
+        if now < self._phase_until:       # mid-swing
+            return YarnStep("bat")
+        if self._rng.random() < CUDDLE_CHANCE:    # the swat lands; sometimes hug it instead
+            self._phase = "cuddle"
+            self._phase_until = now + self._rng.uniform(CUDDLE_MIN_S, CUDDLE_MAX_S)
+            return YarnStep("play_yarn", swatted=True, carrying=True)
+        self._phase, self._phase_until = "cooldown", now + YARN_COOLDOWN_S
+        return YarnStep("bat", swatted=True)

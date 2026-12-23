@@ -69,7 +69,8 @@ class PetWindow(QWidget):
     debug_menu_requested = Signal(QPoint)
     moved = Signal(QRect)            # window geometry after a move (bubble follows it)
     scratched = Signal(QPoint)       # a `scratch` just finished: leave marks at this top-left
-    pounced = Signal(bool)           # a toy pounce landed (True = it scored a catch)
+    pounced = Signal(bool)           # a laser pounce landed (True = it scored a catch)
+    swatted = Signal(int, bool)      # a yarn swat landed (facing direction, carrying=hug)
     visibility_changed = Signal(bool)
 
     def __init__(self, settings: Settings, world: World, brain: Brain) -> None:
@@ -83,7 +84,8 @@ class PetWindow(QWidget):
         self.pet_inputs: dict = {}         # BrainInputs fields set by Pet (sad)
         self.surprise_inputs: dict = {}    # BrainInputs fields set by Surprises (friend_visit)
         self.cursor_inputs: dict = {}      # cursor_near / cursor_linger, from CursorSense
-        self.play_toy = False              # a toy is active: chase it with stalk/run/pounce
+        self.toy_kind = ""                 # "" none | "laser" | "yarn": how play chases the toy
+        self.toy_x_getter = None           # callable() -> the toy's global x while playing
         self.cursor = CursorSense()
         self._lbutton = (win32con.VK_RBUTTON if win32api.GetSystemMetrics(win32con.SM_SWAPBUTTON)
                          else win32con.VK_LBUTTON)
@@ -441,6 +443,8 @@ class PetWindow(QWidget):
             self._out = out
             if out.pounced:
                 self.pounced.emit(out.caught)
+            if out.swatted:
+                self.swatted.emit(out.direction, out.carrying)
             if out.hop:
                 self.hop()
 
@@ -459,8 +463,8 @@ class PetWindow(QWidget):
         extra.update(self.pet_inputs)
         extra.update(self.surprise_inputs)
         if self.brain.playing:   # only then do x / cursor matter (keeps inputs stable otherwise)
-            extra.update(x=round(body.x), cursor_x=float(QCursor.pos().x()),
-                         play_toy=self.play_toy)
+            target_x = self.toy_x_getter() if self.toy_x_getter else float(QCursor.pos().x())
+            extra.update(x=round(body.x), cursor_x=target_x, toy=self.toy_kind)
         return BrainInputs(at_left_edge=at_l, at_right_edge=at_r,
                            dragging=body.mode == Mode.HELD,
                            airborne=body.mode == Mode.AIRBORNE, hopping=body.hopping,
