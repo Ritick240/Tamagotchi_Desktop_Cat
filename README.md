@@ -18,7 +18,8 @@ unless you turn it on.
 - **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
 - **Toys.** Play ▸ Laser pointer sends a red dot across your screen for Miso to stalk and pounce
   on; Play ▸ Yarn ball drops a ball you can throw around for Miso to chase, swat and bat about.
-- **Notices your computer.** Types along when you type, puts on headphones for music, watches
+- **Notices your computer.** Types along when you type, puts on headphones (and sometimes
+  dances) while music plays or a music app like Spotify is open, watches
   full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
   busy, suggests a coffee break, hides for games, and comments on the app you switch to — an
   editor, browser, terminal, art tool, writing app or chat.

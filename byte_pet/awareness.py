@@ -10,7 +10,8 @@ samples, so it is unit-tested with made-up clocks.
 - coffee_due:  you've been active for COFFEE_AFTER_S without a BREAK_S break (at most once
                per COFFEE_AFTER_S).
 - music:       audio has been playing for MUSIC_AFTER_S (short system sounds don't count);
-               ends after MUSIC_GAP_S of silence (songs have quiet bits).
+               ends after MUSIC_GAP_S of silence (songs have quiet bits). A music app (Spotify,
+               …) in the foreground also counts as music (`music_app`), so the pet listens/dances.
 - watching:    a full-screen video: full screen + audio (within WATCH_GAP_S) + a browser /
                media player in front.
 - typing:      you're typing steadily -> the pet types along (`TypingTracker`; it only ever
@@ -45,6 +46,12 @@ MEDIA_PROCESSES = frozenset({
     "potplayermini.exe", "potplayermini64.exe", "wmplayer.exe", "video.ui.exe",
     "microsoft.media.player.exe", "mpv.exe", "kodi.exe", "plex.exe", "netflix.exe",
     "applicationframehost.exe",   # UWP apps (Movies & TV, Netflix app) run inside this
+})
+# Music apps: when one of these is in front, the pet treats it like music playing (headphones,
+# and a dance now and then) instead of a spoken remark. Kept out of APP_CATEGORIES on purpose.
+MUSIC_APPS = frozenset({
+    "spotify.exe", "music.ui.exe", "applemusic.exe", "itunes.exe", "foobar2000.exe",
+    "aimp.exe", "deezer.exe", "tidal.exe", "amazon music.exe", "musicbee.exe",
 })
 APP_REACT_AFTER_S = 4.0        # an app must stay in front this long before the pet comments
 APP_REACT_COOLDOWN_S = 90.0    # at most one app comment per this (so switching doesn't chatter)
@@ -150,6 +157,7 @@ class Awareness:
         self._last_coffee = -1e18
         self._audio_since: float | None = None
         self._audio_last: float = -1e18
+        self.music_app = False             # a music app (Spotify, …) is in the foreground
         self.fg_app = ""                   # category the latest "app" event was about
         self._fg_cat = ""                  # category in front right now
         self._fg_since: float | None = None
@@ -196,6 +204,8 @@ class Awareness:
         """Emit "app" once a newly-settled kind of app has been in front for a few seconds
         (not the same kind twice running, and no more than one comment per cooldown). Full-screen
         apps are ignored here (the pet hides for those)."""
+        name = (s.fg_process or "").strip().lower()
+        self.music_app = not s.fullscreen and name in MUSIC_APPS
         cat = "" if s.fullscreen else app_category(s.fg_process)
         if cat != self._fg_cat:
             self._fg_cat, self._fg_since = cat, s.now

@@ -81,7 +81,8 @@ class SystemWatcher(QObject):
         s = self.settings
         peak = self.audio.peak() if (s.act_music or s.act_watching) else None
         fullscreen = win.foreground_fullscreen()
-        process = win.foreground_process_name() if (fullscreen or self.settings.act_apps) else ""
+        want_process = fullscreen or self.settings.act_apps or self.settings.act_music
+        process = win.foreground_process_name() if want_process else ""
         return Sample(now=now, idle_s=win.seconds_since_input(), minute_of_day=minute_of_day(),
                       cpu_pct=cpu, battery_pct=pct, plugged=plugged,
                       fullscreen=fullscreen, audio_peak=peak, fg_process=process)
@@ -110,7 +111,7 @@ class SystemWatcher(QObject):
         s = self.settings
         self.window.system_inputs = dict(
             napping=a.away, sweaty=a.cpu_hot, low_battery=a.low_battery, night=a.night,
-            music=a.music and s.act_music, watching=self._watching,
+            music=s.act_music and (a.music or a.music_app), watching=self._watching,
             bored=s.act_bored and is_bored(sample.idle_s))
         self.refresh_dnd()
 

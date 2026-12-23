@@ -21,7 +21,8 @@ SCALE_LABELS = {1.0: "Small (1×)", 1.5: "Medium (1.5×)", 2.0: "Large (2×)"}
 BEHAVIOURS = (
     ("act_coffee", "Coffee breaks", "After 90 active minutes {pet} sips coffee and suggests a break."),
     ("act_reading", "Reading", "Now and then {pet} sits down with a little book."),
-    ("act_music", "Music", "Headphones on while audio plays; sometimes he dances."),
+    ("act_music", "Music", "Headphones on while audio plays or a music app (Spotify, …) is "
+                           "open; sometimes he dances."),
     ("act_watching", "Watch with me", "During a full-screen video {pet} sits in a corner with "
                                       "popcorn instead of hiding."),
     ("act_curious", "Curious", "{pet} looks at the cursor when it comes close."),

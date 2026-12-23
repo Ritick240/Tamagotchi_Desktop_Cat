@@ -285,3 +285,23 @@ def test_fullscreen_apps_never_trigger_a_comment():
     for t in range(0, int(APP_REACT_AFTER_S) + 3):
         evs = a.update(s(t, fg_process="chrome.exe", fullscreen=True))
         assert "app" not in evs
+
+
+def test_a_music_app_in_front_counts_as_music():
+    a = Awareness()
+    a.update(s(0, fg_process="Spotify.exe"))           # case-insensitive
+    assert a.music_app
+    a.update(s(1, fg_process="explorer.exe"))
+    assert not a.music_app                              # not a music app
+    a.update(s(2, fg_process="spotify.exe", fullscreen=True))
+    assert not a.music_app                              # full screen -> the pet hides instead
+
+
+def test_a_music_app_does_not_also_make_a_spoken_remark():
+    from byte_pet.awareness import APP_REACT_AFTER_S, app_category
+    assert app_category("spotify.exe") == ""           # music apps aren't in the remark map
+    a = Awareness()
+    evs = []
+    for t in range(0, int(APP_REACT_AFTER_S) + 3):
+        evs += a.update(s(t, fg_process="spotify.exe"))
+    assert "app" not in evs and a.music_app
