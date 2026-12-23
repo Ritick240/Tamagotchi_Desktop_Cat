@@ -11,6 +11,10 @@ What ntfy.sh can see: your IP address, the topic name, message sizes and times.
 Each pet also posts a small encrypted "I'm here" heartbeat on connect and every ~60 s (and again
 at once when a new pet appears), so every pet on the code can show how many are currently connected
 (see `online`). Heartbeats carry no text and never appear as a message.
+
+Pets can also send small reactions (wave / heart / dance) instead of text: these carry an `emote`
+field and make the friend's pet act (`emoted`). Like messages and beats, they go through the same
+encrypted envelope and the `sender_of` gate.
 """
 from __future__ import annotations
 
@@ -42,6 +46,7 @@ BACKOFF_S = (5, 10, 30, 60)
 PRESENCE_BEAT_S = 60.0      # how often each pet quietly announces "I'm here"
 PRESENCE_TTL_S = 150.0      # count a pet as present if we heard from it this recently
 MIN_CODE_CHARS = 16
+ALLOWED_EMOTES = frozenset({"wave", "heart", "dance"})   # reactions a pet can send a friend
 _AAD = b"byte-pet-chat-v1"
 _SALT = b"byte-pet-chat-v1"
 _USER_AGENT = "ByteBuddy"
@@ -133,6 +138,12 @@ def make_beat(sender: str, name: str, now: float) -> dict:
     return {"v": 1, "from": sender, "name": clean_text(name, MAX_NAME), "ts": round(now)}
 
 
+def make_emote(sender: str, name: str, emote: str, now: float) -> dict:
+    """A reaction (wave / heart / dance): makes the friend's pet act, carries no `text`."""
+    return {"v": 1, "from": sender, "name": clean_text(name, MAX_NAME),
+            "emote": emote, "ts": round(now)}
+
+
 def sender_of(payload: dict | None, me: str, now: float, max_age: float) -> str | None:
     """The sender id if `payload` is a fresh, well-formed v1 envelope from someone else, else None.
     The one gate both presence and messages go through, so the wire format is checked in one place."""
@@ -165,6 +176,16 @@ def accept(payload: dict | None, me: str, now: float) -> tuple[str, str] | None:
     return name or "Friend", text
 
 
+def accept_emote(payload: dict | None, me: str, now: float) -> tuple[str, str] | None:
+    """(name, emote) if `payload` is a fresh reaction from someone else with a known emote."""
+    if sender_of(payload, me, now, MAX_AGE_S) is None:
+        return None
+    emote, name = payload.get("emote"), payload.get("name")
+    if not isinstance(emote, str) or emote not in ALLOWED_EMOTES:
+        return None
+    return clean_text(name, MAX_NAME) or "Friend", emote
+
+
 # -- Qt / network ---------------------------------------------------------------------------
 @dataclass
 class _Stream:
@@ -178,6 +199,7 @@ class _Stream:
 class PetChat(QObject):
     """Receives (background thread -> `received`) and sends (background thread -> `sent`)."""
     received = Signal(str, str)        # (name, text)
+    emoted = Signal(str, str)          # (name, emote): a friend's pet reacted
     sent = Signal(bool)                # delivered to the relay?
 
     def __init__(self, sender_id: str, parent: QObject | None = None) -> None:
@@ -235,6 +257,17 @@ class PetChat(QObject):
             return False
         token = seal(s.channel.key, make_payload(self.sender_id, self.name, text, time.time()))
         threading.Thread(target=self._post, args=(s.channel.topic, token), daemon=True).start()
+        return True
+
+    def send_emote(self, emote: str) -> bool:
+        """Send a reaction (wave / heart / dance) in the background; False if chat is off or the
+        emote isn't one we know."""
+        s = self._stream
+        if s is None or emote not in ALLOWED_EMOTES:
+            return False
+        token = seal(s.channel.key, make_emote(self.sender_id, self.name, emote, time.time()))
+        threading.Thread(target=self._post_token, args=(s.channel.topic, token, True),
+                         daemon=True).start()        # quiet: the sender already shows the emote
         return True
 
     def _post(self, topic: str, token: str) -> None:
@@ -313,6 +346,11 @@ class PetChat(QObject):
         if got is not None:
             log.info("pet chat: message received")
             self.received.emit(*got)
+        else:
+            emote = accept_emote(payload, self.sender_id, now)
+            if emote is not None:
+                log.info("pet chat: reaction received")
+                self.emoted.emit(*emote)
         return mid or None
 
     def _mark_present(self, s: _Stream, sender: str) -> bool:

@@ -13,8 +13,9 @@ unless you turn it on.
   window goes away. Drag it, throw it, pat it.
 - **Tamagotchi needs.** Food, happiness and energy, growing up from baby to teen to adult, sad
   moods when neglected, and (optional) a ghost mode you can revive.
-- **[Pet chat](#pet-chat).** Send short, end-to-end encrypted messages to a friend's pet; they pop
-  up in a speech bubble over it, and you can see how many pets are on the code.
+- **[Pet chat](#pet-chat).** Send short, end-to-end encrypted messages — or wave / heart / dance
+  reactions — to a friend's pet; they pop up (or are acted out) over it, and you can see how many
+  pets are on the code.
 - **Scratching.** A bored Miso claws at your screen and leaves marks that fade away.
 - **Toys.** Play ▸ Laser pointer sends a red dot across your screen for Miso to stalk and pounce
   on; Play ▸ Yarn ball drops a ball you can throw around for Miso to chase, swat and bat about.
@@ -70,7 +71,8 @@ Most options are in **Settings…** (tray menu or right-click Miso) and are save
 - **Click**: a pat and a happy hop (wakes Miso up if asleep). **Double-click**: stats panel.
 - **Right-click** (or use the tray menu): **Feed**, **Play ▸** (**Laser pointer**, **Yarn ball**,
   **Treat catch 🐟** or **Chase cursor**), **Sleep / Wake up**, **Stats…**, **Timer** (a dance when it finishes),
-  and — with [Pet chat](#pet-chat) on — **Send message…** and **Poke 👋**. The tray icon also has
+  and — with [Pet chat](#pet-chat) on — **Send message…**, **Poke 👋** and **Send a reaction ▸**
+  (wave / heart / dance). The tray icon also has
   Show/Hide and Quit.
 - **Play ▸ Laser pointer**: a red dot follows your mouse (clicking still works everywhere) and
   Miso stalks, chases and pounces on it. It can never quite be caught — but every so often Miso
@@ -183,6 +185,10 @@ pops up in a speech bubble over their pet, and theirs over yours.
 
 **Poke 👋.** Right-click → **Poke 👋** sends a one-click greeting (no typing) — their pet hops and
 waves, same as a message. Set what it says in Settings → **Poke message** (defaults to "👋 Hi!").
+
+**Reactions.** Right-click → **Send a reaction ▸** sends a wordless **Wave 👋**, **Heart ❤️** or
+**Dance 🎵**, and the friend's pet acts it out: it waves, pops hearts, or breaks into a dance.
+Reactions are end-to-end encrypted over the same channel as messages.
 
 **How many are on the code.** When two or more pets share a code they form one group. The
 right-click menu shows the count — `Send message… (3 on this code)` — and the Send message window

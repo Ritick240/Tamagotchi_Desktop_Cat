@@ -7,9 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from byte_pet import pet_chat
-from byte_pet.pet_chat import (MAX_TEXT, PetChat, accept, code_ok, derive, make_beat,
-                               make_payload, new_code, normalize_code, present_sender, seal,
-                               unseal)
+from byte_pet.pet_chat import (MAX_TEXT, PetChat, accept, accept_emote, code_ok, derive,
+                               make_beat, make_emote, make_payload, new_code, normalize_code,
+                               present_sender, seal, unseal)
 from byte_pet.settings import Settings, load_settings
 
 CODE = "ABCDE-FGHIJ-KLMNO-PQRST"
@@ -64,6 +64,27 @@ def test_accept_rules():
     long = make_payload("them", "N" * 50, "\x07ab\ncd" + "z" * 500, now)
     name, text = accept(long, "me", now)
     assert len(name) == 20 and len(text) == MAX_TEXT and text.startswith("ab cd")
+
+
+def test_emote_rules():
+    now = 1_000_000.0
+    react = make_emote("them", "Ritu", "wave", now)
+    assert "text" not in react                                # a reaction carries no message
+    assert accept(react, "me", now) is None                   # ...so it's never a message
+    assert accept_emote(react, "me", now) == ("Ritu", "wave")
+    assert accept_emote(react, "them", now) is None           # my own echo
+    assert accept_emote(react, "me", now + 11 * 60) is None   # stale
+    assert accept_emote({**react, "emote": "explode"}, "me", now) is None   # unknown emote
+    assert accept_emote({**react, "emote": 5}, "me", now) is None
+    assert accept_emote(make_payload("them", "R", "hi", now), "me", now) is None  # a plain message
+    assert present_sender(react, "me", now) == "them"         # a reaction still marks presence
+
+
+def test_emote_round_trips_through_seal_and_unseal():
+    key = derive(CODE).key
+    token = seal(key, make_emote("them", "Ritu", "heart", 1_000_000.0))
+    assert accept_emote(unseal(key, token), "me", 1_000_000.0) == ("Ritu", "heart")
+    assert b'"emote"' not in base64.urlsafe_b64decode(token)   # it's encrypted on the wire
 
 
 def test_beats_count_as_presence_but_not_messages():

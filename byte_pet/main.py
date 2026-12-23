@@ -27,6 +27,7 @@ from .overlay import assert_topmost
 from .laser import LaserToy
 from .yarn import YarnToy
 from .minigame_window import MinigameWindow
+from .toy_window import Hearts
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
@@ -46,6 +47,8 @@ LASER_SECONDS = 60.0   # a laser play session ends after this long
 MAX_SESSION_CATCHES = 4   # happiness from laser catches is capped (+5 each) at one session
 YARN_IDLE_S = 120.0    # the yarn ball disappears after this long with nobody touching it
 MAX_SESSION_SWATS = 8     # happiness from yarn swats is capped (+3 each) at one session
+EMOTE_GLYPHS = {"wave": "👋", "heart": "❤️", "dance": "🎵"}
+EMOTE_MENU = (("wave", "Wave 👋"), ("heart", "Heart ❤️"), ("dance", "Dance 🎵"))
 
 log = logging.getLogger("byte_pet")
 SHOW_POLL_MS = 500     # how often to check whether a second launch asked us to show up
@@ -84,6 +87,8 @@ class ByteApp(QObject):
         self.laser: LaserToy | None = None
         self.yarn: YarnToy | None = None
         self.minigame: MinigameWindow | None = None
+        self._hearts: Hearts | None = None       # heart pops for a friend's ❤️ reaction
+        self._hearts_sheet = None
         self._session_catches = 0
         self._session_swats = 0
         self._toy_watch = QTimer(self)
@@ -94,6 +99,7 @@ class ByteApp(QObject):
         self.pet.play_extras = self._fill_play
         self.chat = PetChat(load_sender_id(self.app_dir / "chat_id"), parent=app)
         self.chat.received.connect(self._on_chat_message)
+        self.chat.emoted.connect(self._on_chat_emote)
         self.chat.sent.connect(self._on_chat_sent)
         self._configure_chat()
 
@@ -150,6 +156,9 @@ class ByteApp(QObject):
             label = f"Send message… ({n} on this code)" if n > 1 else "Send message…"
             menu.addAction(label).triggered.connect(self.send_chat_message)
             menu.addAction("Poke 👋").triggered.connect(self.poke)
+            react = menu.addMenu("Send a reaction")
+            for code, text in EMOTE_MENU:
+                react.addAction(text).triggered.connect(lambda *_, c=code: self.send_emote(c))
         menu.addAction("Settings…").triggered.connect(self.open_settings)
 
     def _fill_tray(self, menu: QMenu) -> None:
@@ -374,6 +383,36 @@ class ByteApp(QObject):
             w.brain.force("greet", time.monotonic(), 3.0)
         else:
             self.notifier.toast(f"Message from {name}", text)
+
+    def send_emote(self, code: str) -> None:
+        if self.chat.send_emote(code):
+            self.speech.say_note(f"{EMOTE_GLYPHS.get(code, '✨')} sent", 2)
+
+    def _on_chat_emote(self, name: str, code: str) -> None:
+        """A friend's pet reacted: make Miso act it out (or toast it if he's hidden)."""
+        w = self.window
+        glyph = EMOTE_GLYPHS.get(code, "✨")
+        if not (w.isVisible() and not w.is_ghost):
+            self.notifier.toast(f"{name} says hi", glyph)
+            return
+        now = time.monotonic()
+        self.speech.show_message(f"{glyph} from {name}", CHAT_SHOW_S)
+        if code == "dance":
+            w.brain.start_dance(now)
+        elif code == "heart":
+            self._pop_hearts_over_pet()
+            w.hop()
+        else:                                     # wave
+            w.brain.force("greet", now, 3.0)
+            w.hop()
+
+    def _pop_hearts_over_pet(self) -> None:
+        sheet = self.window.sheet
+        if self._hearts is None or self._hearts_sheet is not sheet:
+            self._hearts = Hearts(sheet)          # rebuild if the sprite sheet changed (DPI)
+            self._hearts_sheet = sheet
+        g = self.window.frameGeometry()
+        self._hearts.pop(g.center().x(), g.top())
 
     def toggle_dnd(self) -> None:
         # While DND is on only because of the schedule or a full-screen app, the toggle
