@@ -22,6 +22,7 @@ from .logs import route_qt_messages, setup_logging
 from .notify import Notifier
 from .pet import Pet
 from .overlay import assert_topmost
+from .laser import LaserToy
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
@@ -37,9 +38,12 @@ from .typing_watch import TypingWatch
 from .world import World
 
 CHAT_SHOW_S = 12.0     # how long a friend's message stays in the bubble
+LASER_SECONDS = 60.0   # a laser play session ends after this long
+MAX_SESSION_CATCHES = 4   # happiness from catches is capped (+5 each) at one session
 
 log = logging.getLogger("byte_pet")
 SHOW_POLL_MS = 500     # how often to check whether a second launch asked us to show up
+LASER_WATCH_MS = 200   # how often to notice a laser session ended (timeout / too tired)
 
 
 class ByteApp(QObject):
@@ -70,6 +74,13 @@ class ByteApp(QObject):
         self.window.debug_menu_requested.connect(self.surprises.show_debug_menu)
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)
+        self.laser: LaserToy | None = None
+        self._session_catches = 0
+        self._laser_watch = QTimer(self)
+        self._laser_watch.setInterval(LASER_WATCH_MS)
+        self._laser_watch.timeout.connect(self._check_laser)
+        self.window.pounced.connect(self._on_pounce)
+        self.pet.play_extras = self._fill_play
         self.chat = PetChat(load_sender_id(self.app_dir / "chat_id"), parent=app)
         self.chat.received.connect(self._on_chat_message)
         self.chat.sent.connect(self._on_chat_sent)
@@ -84,6 +95,7 @@ class ByteApp(QObject):
         app.aboutToQuit.connect(self.surprises.friend.stop)
         app.aboutToQuit.connect(self.chat.stop)
         app.aboutToQuit.connect(self.scratch_marks.clear)
+        app.aboutToQuit.connect(self.stop_laser)
 
     def show_pet(self) -> None:
         """Another launch asked us to show up."""
@@ -188,6 +200,48 @@ class ByteApp(QObject):
         self.scratch_marks.spawn(pix, top_left)
         # the pet stays in front of its marks (once the new window is actually up)
         QTimer.singleShot(30, lambda: assert_topmost(self.window))
+
+    # -- toys ---------------------------------------------------------------------------------
+    def _fill_play(self, menu: QMenu) -> None:
+        if self.laser is not None:
+            menu.addAction("Put the laser away").triggered.connect(self.stop_laser)
+        else:
+            menu.addAction("Laser pointer").triggered.connect(self.start_laser)
+
+    def start_laser(self) -> None:
+        if self.laser is not None or "laser_dot" not in self.window.sheet.toys:
+            return
+        if not self.pet.start_toy_play(LASER_SECONDS):
+            self.speech.say_note("too sleepy to play 😴", 3)
+            return
+        self._session_catches = 0
+        self.window.play_toy = True
+        self.laser = LaserToy(self.window.sheet)
+        self._laser_watch.start()
+
+    def stop_laser(self) -> None:
+        if self.laser is None:
+            return
+        self._laser_watch.stop()
+        self.window.play_toy = False
+        self.pet.stop_toy_play()
+        self.laser.stop()
+        self.laser = None
+
+    def _check_laser(self) -> None:
+        # the session ended on its own (60 s elapsed, or the pet got too tired and flopped)
+        if self.laser is not None and not self.window.brain.playing:
+            self.stop_laser()
+
+    def _on_pounce(self, caught: bool) -> None:
+        if self.laser is None:
+            return
+        reward = caught and self._session_catches < MAX_SESSION_CATCHES
+        self.pet.needs.toy_pounce(reward, time.time())
+        if reward:
+            self._session_catches += 1
+            g = self.window.frameGeometry()
+            self.laser.pop_heart(g.center().x(), g.top())
 
     # -- pet chat -----------------------------------------------------------------------------
     def _configure_chat(self) -> None:

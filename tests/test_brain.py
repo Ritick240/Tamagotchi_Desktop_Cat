@@ -482,3 +482,30 @@ def test_scratch_needs_bored_time_actually_spent_bored():
     assert b.update(BrainInputs(bored=True), 600.5).anim == "bored"
     assert b.update(BrainInputs(bored=True), 600.5 + bm.SCRATCH_AFTER_BORED_S - 0.1).anim == "bored"
     assert b.update(BrainInputs(bored=True), 600.5 + bm.SCRATCH_AFTER_BORED_S).anim == "scratch"
+
+
+def test_toy_play_chases_a_far_toy_then_pounces_at_a_near_one():
+    from byte_pet.play import POUNCE_RANGE_PX
+    b = Brain(40.0)
+    b.start_play(0.0, duration_s=60.0)
+    far = BrainInputs(play_toy=True, x=0.0, cursor_x=POUNCE_RANGE_PX + 300, energy=80)
+    out = b.update(far, 0.0)
+    assert out.anim == "run" and out.speed > 0 and out.priority == Priority.PLAY
+    near = BrainInputs(play_toy=True, x=0.0, cursor_x=30.0, energy=80)
+    landed = None
+    t = 0.1
+    while t < 20.0:
+        out = b.update(near, t)
+        if out.pounced:
+            landed = out
+            break
+        t += 0.05
+    assert landed is not None and landed.anim == "pounce"
+    assert isinstance(landed.caught, bool)
+
+
+def test_a_plain_chase_is_unaffected_by_the_toy_machine():
+    b = Brain(40.0)
+    b.start_play(0.0)
+    out = b.update(BrainInputs(x=0.0, cursor_x=5.0, energy=80), 0.0)   # no play_toy
+    assert out.anim == "celebrate" and not out.pounced        # the old close-range behaviour

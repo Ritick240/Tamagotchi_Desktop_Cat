@@ -218,3 +218,13 @@ def test_ghost_is_frozen_cant_eat_and_revives_with_low_stats():
     assert not restored.ghost and restored.hunger == 30 and restored.neglected_since is None
     assert restored.energy == 60 and restored.happiness == 35
     assert _N.from_dict({"ghost": "yes"}, 0.0).ghost is False
+
+
+def test_toy_pounce_costs_energy_and_a_catch_adds_happiness():
+    from byte_pet.needs import TOY_CATCH_HAPPINESS, TOY_POUNCE_ENERGY
+    n = _N.new(0.0)
+    n.energy, n.happiness = 50.0, 50.0
+    n.toy_pounce(caught=False, now=0.0)
+    assert n.energy == 50.0 - TOY_POUNCE_ENERGY and n.happiness == 50.0   # miss: only tires
+    n.toy_pounce(caught=True, now=0.0)
+    assert n.happiness == 50.0 + TOY_CATCH_HAPPINESS                      # catch: cheers

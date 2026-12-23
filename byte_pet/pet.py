@@ -39,6 +39,7 @@ class Pet(QObject):
         self.notifier = notifier
         self.sounds = sounds or Sounds(enabled=False)
         self.menu_extras = None            # callable(menu): more items for the right-click menu
+        self.play_extras = None            # callable(submenu): toy items under "Play"
         self._napping = False              # napping because you went away
         self._last_interaction = time.monotonic()   # feed / play / click (app running time)
         self.state_path = state_path
@@ -150,6 +151,21 @@ class Pet(QObject):
             if self._interacted(cheer=True):
                 self.window.hop()
 
+    def start_toy_play(self, duration_s: float) -> bool:
+        """Begin chasing a toy (laser/yarn). Unlike `play`, happiness comes from catches, not
+        up front, so this only checks the pet is able and starts the play timer. False if not."""
+        n = self.needs
+        n.update(time.time())
+        if n.energy < PLAY_MIN_ENERGY or n.ghost or n.asleep:
+            return False
+        self.brain.start_play(time.monotonic(), duration_s)
+        self.window.think_now()
+        self._interacted(cheer=True)
+        return True
+
+    def stop_toy_play(self) -> None:
+        self.brain.stop_play()
+
     def toggle_sleep(self) -> None:
         self._napping = False
         now = time.time()
@@ -251,16 +267,27 @@ class Pet(QObject):
         feed = QAction("Feed (full)" if full else "Feed", menu)
         feed.setEnabled(not full)
         feed.triggered.connect(self.feed)
-        too_tired = n.energy < PLAY_MIN_ENERGY or n.tired
-        play = QAction("Play (too tired)" if too_tired else "Play", menu)
-        play.setEnabled(not too_tired)
-        play.triggered.connect(self.play)
         sleep = QAction("Wake up" if n.asleep else "Sleep", menu)
         sleep.triggered.connect(self.toggle_sleep)
         stats = QAction("Stats…", menu)
         stats.triggered.connect(self.show_stats)
-        for a in (feed, play, sleep, stats):
-            menu.addAction(a)
+        menu.addAction(feed)
+        self._add_play(menu, too_tired=n.energy < PLAY_MIN_ENERGY or n.tired)
+        menu.addAction(sleep)
+        menu.addAction(stats)
+
+    def _add_play(self, menu: QMenu, too_tired: bool) -> None:
+        label = "Play (too tired)" if too_tired else "Play"
+        if self.play_extras is None:                 # no toys wired: a plain Play action
+            act = QAction(label, menu)
+            act.setEnabled(not too_tired)
+            act.triggered.connect(self.play)
+            menu.addAction(act)
+            return
+        sub = menu.addMenu(label)                    # Play ▸ (toys) / Chase cursor
+        sub.setEnabled(not too_tired)
+        self.play_extras(sub)
+        sub.addAction("Chase cursor").triggered.connect(self.play)
 
     def show_menu(self, pos: QPoint) -> None:
         menu = QMenu()
