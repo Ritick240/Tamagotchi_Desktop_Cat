@@ -5,8 +5,8 @@ Full screen: the pet hides, unless a video is playing and "Watch with me" is on:
 small and semi-transparent in the corner with popcorn (`PetWindow.set_watch_mode`).
 
 Costs: GetLastInputInfo + one foreground-window check per second, the output peak meter once a
-second (only if music or watching is enabled), the foreground process name only while
-something is full screen, psutil.cpu_percent every 2 s (non-blocking), the battery every 30 s.
+second (only if music or watching is enabled), the foreground process name while something is
+full screen or app reactions are on, psutil.cpu_percent every 2 s (non-blocking), battery / 30 s.
 """
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ class SystemWatcher(QObject):
         self.on_away: Callable[[], None] = lambda: None
         self.on_back: Callable[[], None] = lambda: None
         self.on_coffee_due: Callable[[], None] = lambda: None
+        self.on_app_remark: Callable[[str], None] = lambda category: None
         self.audio = AudioMeter()
         self._watching = False         # the pet is in watch mode
         self._was_fullscreen = False
@@ -80,7 +81,7 @@ class SystemWatcher(QObject):
         s = self.settings
         peak = self.audio.peak() if (s.act_music or s.act_watching) else None
         fullscreen = win.foreground_fullscreen()
-        process = win.foreground_process_name() if fullscreen else ""
+        process = win.foreground_process_name() if (fullscreen or self.settings.act_apps) else ""
         return Sample(now=now, idle_s=win.seconds_since_input(), minute_of_day=minute_of_day(),
                       cpu_pct=cpu, battery_pct=pct, plugged=plugged,
                       fullscreen=fullscreen, audio_peak=peak, fg_process=process)
@@ -103,6 +104,8 @@ class SystemWatcher(QObject):
                 self.on_back()
             elif ev == "coffee_due" and self.settings.act_coffee:
                 self.on_coffee_due()
+            elif ev == "app" and self._can_remark():
+                self.on_app_remark(a.fg_app)
         self._update_visibility()
         s = self.settings
         self.window.system_inputs = dict(
@@ -110,6 +113,11 @@ class SystemWatcher(QObject):
             music=a.music and s.act_music, watching=self._watching,
             bored=s.act_bored and is_bored(sample.idle_s))
         self.refresh_dnd()
+
+    def _can_remark(self) -> bool:
+        """Only comment on an app when the pet is actually around and not being quiet."""
+        return (self.settings.act_apps and not self.settings.dnd and not self._watching
+                and self.window.isVisible())
 
     def _update_visibility(self) -> None:
         """Full screen: hide, or watch along (video + "Watch with me"); back to normal after."""

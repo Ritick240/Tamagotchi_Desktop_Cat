@@ -6,6 +6,7 @@ itself and exits. Logs go to %APPDATA%\\ByteBuddy\\logs."""
 from __future__ import annotations
 
 import logging
+import random
 import signal
 import sys
 import time
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QLineEdit, QMenu, QMes
 
 from . import __version__, autostart
 from . import world as win
+from .awareness import APP_REMARKS
 from .brain import Brain
 from .logs import route_qt_messages, setup_logging
 from .notify import Notifier
@@ -74,6 +76,7 @@ class ByteApp(QObject):
         self.surprises = Surprises(self.pet, self.speech, settings, win.seconds_since_input,
                                    parent=app)
         self.watcher.on_coffee_due = self.surprises.coffee_break
+        self.watcher.on_app_remark = self._on_app_remark
         self.window.debug_menu_requested.connect(self.surprises.show_debug_menu)
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)
@@ -294,6 +297,12 @@ class ByteApp(QObject):
             self.yarn.pop_heart(g.center().x(), g.top())
         else:
             self.yarn.kick(direction)
+
+    # -- app reactions ------------------------------------------------------------------------
+    def _on_app_remark(self, category: str) -> None:
+        lines = APP_REMARKS.get(category)
+        if lines:
+            self.speech.say_note(random.choice(lines), 4)
 
     # -- pet chat -----------------------------------------------------------------------------
     def _configure_chat(self) -> None:

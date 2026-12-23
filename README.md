@@ -20,7 +20,8 @@ unless you turn it on.
   on; Play ▸ Yarn ball drops a ball you can throw around for Miso to chase, swat and bat about.
 - **Notices your computer.** Types along when you type, puts on headphones for music, watches
   full-screen videos with you (with popcorn), naps when you're away, gets sweaty when the CPU is
-  busy, suggests a coffee break, and hides for games.
+  busy, suggests a coffee break, hides for games, and comments on the app you switch to — an
+  editor, browser, terminal, art tool, writing app or chat.
 - **Little surprises.** Reading, coffee, dances, startled jumps, and visits from Byte the robot.
 - **Respects your focus.** Do not disturb (by hand, on a schedule, or automatic for full-screen
   apps), sounds off by default, and every behaviour can be turned off.

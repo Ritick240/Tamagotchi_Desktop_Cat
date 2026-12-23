@@ -15,6 +15,8 @@ samples, so it is unit-tested with made-up clocks.
                media player in front.
 - typing:      you're typing steadily -> the pet types along (`TypingTracker`; it only ever
                sees key-down timestamps).
+- app:         a recognised kind of app (editor, terminal, browser, art, writing, chat) has
+               been in the foreground a few seconds -> the pet says something about it.
 """
 from __future__ import annotations
 
@@ -44,12 +46,59 @@ MEDIA_PROCESSES = frozenset({
     "microsoft.media.player.exe", "mpv.exe", "kodi.exe", "plex.exe", "netflix.exe",
     "applicationframehost.exe",   # UWP apps (Movies & TV, Netflix app) run inside this
 })
+APP_REACT_AFTER_S = 4.0        # an app must stay in front this long before the pet comments
+APP_REACT_COOLDOWN_S = 90.0    # at most one app comment per this (so switching doesn't chatter)
+# Foreground process name (lower case) -> a kind of app the pet recognises. Unlisted = no comment.
+APP_CATEGORIES = {
+    # code editors / IDEs
+    "code.exe": "coding", "code - insiders.exe": "coding", "codium.exe": "coding",
+    "cursor.exe": "coding", "devenv.exe": "coding", "pycharm64.exe": "coding",
+    "pycharm.exe": "coding", "idea64.exe": "coding", "webstorm64.exe": "coding",
+    "rider64.exe": "coding", "clion64.exe": "coding", "goland64.exe": "coding",
+    "sublime_text.exe": "coding", "notepad++.exe": "coding", "studio64.exe": "coding",
+    "rstudio.exe": "coding", "eclipse.exe": "coding", "fleet.exe": "coding", "zed.exe": "coding",
+    # terminals
+    "cmd.exe": "terminal", "powershell.exe": "terminal", "pwsh.exe": "terminal",
+    "windowsterminal.exe": "terminal", "wt.exe": "terminal", "mintty.exe": "terminal",
+    "alacritty.exe": "terminal", "wezterm-gui.exe": "terminal",
+    # browsers
+    "chrome.exe": "browsing", "msedge.exe": "browsing", "firefox.exe": "browsing",
+    "brave.exe": "browsing", "opera.exe": "browsing", "vivaldi.exe": "browsing",
+    "arc.exe": "browsing",
+    # art / design
+    "photoshop.exe": "art", "gimp-2.10.exe": "art", "krita.exe": "art", "blender.exe": "art",
+    "illustrator.exe": "art", "inkscape.exe": "art", "figma.exe": "art",
+    "clipstudiopaint.exe": "art", "afterfx.exe": "art", "adobe premiere pro.exe": "art",
+    # writing / notes
+    "winword.exe": "writing", "notepad.exe": "writing", "wordpad.exe": "writing",
+    "obsidian.exe": "writing", "notion.exe": "writing", "onenote.exe": "writing",
+    "typora.exe": "writing",
+    # chat / calls
+    "discord.exe": "chatting", "slack.exe": "chatting", "telegram.exe": "chatting",
+    "teams.exe": "chatting", "ms-teams.exe": "chatting", "whatsapp.exe": "chatting",
+    "zoom.exe": "chatting",
+}
+# A few friendly things the pet might say for each kind of app (the app watcher picks one).
+APP_REMARKS = {
+    "coding": ("ooh, code! I'll watch for bugs 🐛", "typeta-typeta… 👩\u200d💻", "what are we building?"),
+    "terminal": ("hacker mode 😼", "beep boop… 🖥️", "sudo give treats?"),
+    "browsing": ("what are we looking at? 👀", "ooh, the internet 🌐", "don't forget to blink!"),
+    "art": ("make something pretty 🎨", "ooh, pretty colours!", "paw-casso at work 🖌️"),
+    "writing": ("wordy wordy ✍️", "writing something? 📝", "I'll keep you company"),
+    "chatting": ("say hi for me! 👋", "who are we talking to? 💬", "meow to your friends"),
+}
+
 TYPING_MIN_RATE = 3.0          # key presses per second...
 TYPING_SUSTAIN_S = 2.0         # ...kept up this long starts the typing mimic
 TYPING_STOP_S = 3.0            # no key press for this long ends it
 STREAK_GAP_S = 1.0             # a longer gap starts a new typing streak
 TYPING_NATIVE_RATE = 5.0       # keys/s the `typing` animation shows at 1x
 TYPING_SPEED_RANGE = (0.7, 1.5)
+
+
+def app_category(process_name: str) -> str:
+    """The kind of app a foreground process is (coding / browsing / …), or "" if unrecognised."""
+    return APP_CATEGORIES.get((process_name or "").strip().lower(), "")
 
 
 def in_daily_window(minute: int, start: int, end: int) -> bool:
@@ -101,10 +150,15 @@ class Awareness:
         self._last_coffee = -1e18
         self._audio_since: float | None = None
         self._audio_last: float = -1e18
+        self.fg_app = ""                   # category the latest "app" event was about
+        self._fg_cat = ""                  # category in front right now
+        self._fg_since: float | None = None
+        self._last_remark_cat = ""
+        self._last_remark_at = -1e18
 
     def update(self, s: Sample) -> list[str]:
         """Feed a sample; returns edge events: away, back, cpu_hot, cpu_ok, battery_low,
-        battery_ok, fullscreen_on, fullscreen_off."""
+        battery_ok, fullscreen_on, fullscreen_off, music_on/off, watching_on/off, app."""
         events: list[str] = []
 
         if not self.away and s.idle_s >= AWAY_AFTER_S:
@@ -135,7 +189,24 @@ class Awareness:
         if watching != self.watching:
             self.watching = watching
             events.append("watching_on" if watching else "watching_off")
+        events += self._apps(s)
         return events
+
+    def _apps(self, s: Sample) -> list[str]:
+        """Emit "app" once a newly-settled kind of app has been in front for a few seconds
+        (not the same kind twice running, and no more than one comment per cooldown). Full-screen
+        apps are ignored here (the pet hides for those)."""
+        cat = "" if s.fullscreen else app_category(s.fg_process)
+        if cat != self._fg_cat:
+            self._fg_cat, self._fg_since = cat, s.now
+        if (cat and self._fg_since is not None
+                and s.now - self._fg_since >= APP_REACT_AFTER_S
+                and cat != self._last_remark_cat
+                and s.now - self._last_remark_at >= APP_REACT_COOLDOWN_S):
+            self._last_remark_cat, self._last_remark_at = cat, s.now
+            self.fg_app = cat
+            return ["app"]
+        return []
 
     def _coffee(self, s: Sample) -> list[str]:
         if s.idle_s >= BREAK_S:

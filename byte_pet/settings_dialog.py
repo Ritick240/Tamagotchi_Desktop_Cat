@@ -29,6 +29,8 @@ BEHAVIOURS = (
     ("act_bored", "Bored", "{pet} gets bored after a couple of quiet minutes."),
     ("act_scratch", "Scratching", "When {pet} stays bored he claws at the screen and leaves "
                                   "scratch marks for a while (at most every 30 minutes)."),
+    ("act_apps", "App reactions", "{pet} says a little something when you switch to an editor, "
+                                  "browser, terminal and other apps he knows."),
     ("friend_visits", "Friend visits", "{friend} drops by once or twice a day."),
     ("pet_can_die", "Pet can die", "If {pet} is neglected for a whole day he becomes a ghost "
                                    "(revive him from the tray). Off: he just stays sad."),

@@ -43,6 +43,7 @@ class Settings:
     act_startled: bool = True      # jumps when the cursor whizzes past or you click next to him
     act_bored: bool = True         # bored after a couple of quiet minutes
     act_scratch: bool = True       # stays bored -> claws at the screen, leaves marks for a while
+    act_apps: bool = True          # comments on the app you switch to (editor, browser, …)
     scratch_marks_s: int = 20      # how long marks stay before fading (seconds)
     scratch_max_marks: int = 3     # most marks on screen at once
     # surprises

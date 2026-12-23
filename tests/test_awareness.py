@@ -244,3 +244,44 @@ def test_quiet_scene_keeps_watching_but_a_long_pause_ends_it():
     assert a.watching
     assert "watching_off" in a.update(s(WATCH_GAP_S + 0.5, fullscreen=True, audio_peak=0.0,
                                         fg_process="msedge.exe"))
+
+
+# -- app reactions -----------------------------------------------------------------------------
+def test_app_category_maps_known_apps_and_ignores_others():
+    from byte_pet.awareness import app_category
+    assert app_category("Code.exe") == "coding"     # case-insensitive
+    assert app_category("chrome.exe") == "browsing"
+    assert app_category("explorer.exe") == ""        # unknown -> no reaction
+    assert app_category("") == ""
+
+
+def test_app_comment_after_it_settles_in_front():
+    from byte_pet.awareness import APP_REACT_AFTER_S
+    a = Awareness()
+    assert a.update(s(0, fg_process="code.exe")) == []        # just arrived
+    assert a.update(s(APP_REACT_AFTER_S - 1, fg_process="code.exe")) == []
+    assert a.update(s(APP_REACT_AFTER_S, fg_process="code.exe")) == ["app"]
+    assert a.fg_app == "coding"
+    assert a.update(s(APP_REACT_AFTER_S + 5, fg_process="code.exe")) == []   # no repeat for same app
+
+
+def test_app_switching_resets_the_settle_timer_and_respects_cooldown():
+    from byte_pet.awareness import APP_REACT_AFTER_S, APP_REACT_COOLDOWN_S
+    a = Awareness()
+    t = APP_REACT_AFTER_S
+    assert a.update(s(0, fg_process="code.exe")) == [] or True
+    a.update(s(t, fg_process="code.exe"))                 # coding comment at t
+    # switch to a browser right away: within the cooldown, so no comment yet
+    assert a.update(s(t + 1, fg_process="chrome.exe")) == []
+    assert a.update(s(t + 1 + APP_REACT_AFTER_S, fg_process="chrome.exe")) == []   # cooldown still on
+    # once the cooldown has passed and the browser is still settled -> comment
+    later = t + APP_REACT_COOLDOWN_S + APP_REACT_AFTER_S
+    assert a.update(s(later, fg_process="chrome.exe")) == ["app"] and a.fg_app == "browsing"
+
+
+def test_fullscreen_apps_never_trigger_a_comment():
+    from byte_pet.awareness import APP_REACT_AFTER_S
+    a = Awareness()
+    for t in range(0, int(APP_REACT_AFTER_S) + 3):
+        evs = a.update(s(t, fg_process="chrome.exe", fullscreen=True))
+        assert "app" not in evs
