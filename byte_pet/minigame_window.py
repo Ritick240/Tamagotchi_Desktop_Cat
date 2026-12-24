@@ -11,7 +11,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
-from .minigame import CatchGame
+from .minigame import ROUND_S, CatchGame
 
 log = logging.getLogger(__name__)
 
@@ -130,7 +130,6 @@ class MinigameWindow(QWidget):
         p.end()
 
     def _draw_time_bar(self, p: QPainter) -> None:
-        from .minigame import ROUND_S
         frac = max(0.0, min(1.0, self.game.time_left / ROUND_S))
         x, y, w, h = 16, HEADER - 6, W - 32, 4
         p.fillRect(QRectF(x, y, w, h), QColor(70, 72, 90))
