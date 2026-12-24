@@ -52,7 +52,17 @@ TOPMOST_INTERVAL_MS = 2000
 ALPHA_HIT_THRESHOLD = 10
 DRAG_THRESHOLD_PX = 4
 BOOP_IMPACT = 900.0                # squash strength of the instant click feedback
-MIRRORABLE = frozenset({"walk"})   # sprites that have a facing; the rest are front-facing
+# Side-view sprites that have a facing (the rest are front-facing, never mirrored).
+# FACE_RIGHT are drawn facing right -> mirror when heading left; `bat` is drawn swatting left
+# -> mirror when heading right. (See the sprite pack's note for each.)
+FACE_RIGHT = frozenset({"walk", "run", "stalk", "pounce", "play_yarn"})
+FACE_LEFT = frozenset({"bat"})
+
+
+def mirrored_for(anim: str, direction: int) -> bool:
+    """Whether to flip `anim` horizontally so the pet faces where it's heading (`direction`:
+    RIGHT +1 / LEFT -1). Front-facing sprites are never mirrored."""
+    return (anim in FACE_RIGHT and direction < 0) or (anim in FACE_LEFT and direction > 0)
 MAX_DT_S = 0.05                    # don't teleport/tunnel after a stall
 WATCH_OPACITY = 0.6
 WATCH_CORNER_PX = 24               # gap between the pet and the screen's right edge when watching
@@ -549,7 +559,7 @@ class PetWindow(QWidget):
             if done and self._anim_name == "scratch" and not self._scratch_done:
                 self._scratch_done = True
                 self.scratched.emit(self.pos())   # marks go exactly where his frame is
-        mirrored = self._anim_name in MIRRORABLE and self._out.direction < 0
+        mirrored = mirrored_for(self._anim_name, self._out.direction)
         self._frame_index = idx
         self._mirrored = mirrored
         pix = anim.pixmap(idx, mirrored)

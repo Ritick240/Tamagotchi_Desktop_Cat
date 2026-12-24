@@ -116,3 +116,16 @@ def test_scratch_and_its_marks_overlay(qapp, fps):
     assert len(marked) > 100
     covered = sum(last.pixelColor(x, y).alpha() >= src.pixelColor(x, y).alpha() for x, y in marked)
     assert covered == len(marked)
+
+
+def test_mirroring_faces_the_way_the_pet_is_heading():
+    from byte_pet.brain import LEFT, RIGHT
+    from byte_pet.pet_window import mirrored_for
+    # right-facing side-view sprites: flip only when heading left (toward a toy on the left)
+    for a in ("walk", "run", "stalk", "pounce", "play_yarn"):
+        assert mirrored_for(a, LEFT) and not mirrored_for(a, RIGHT), a
+    # `bat` is drawn swatting left, so it flips the other way
+    assert mirrored_for("bat", RIGHT) and not mirrored_for("bat", LEFT)
+    # front-facing sprites are never mirrored
+    for a in ("idle", "celebrate", "sleep", "eat", "dance"):
+        assert not mirrored_for(a, LEFT) and not mirrored_for(a, RIGHT), a
