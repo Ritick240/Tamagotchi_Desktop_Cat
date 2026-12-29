@@ -8,10 +8,10 @@ from typing import Callable
 
 from PySide6.QtCore import QTime, Qt, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QDialog, QDialogButtonBox, QFrame,
-                               QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-                               QPushButton, QScrollArea, QSlider, QSpinBox, QStackedWidget,
-                               QTimeEdit, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractSpinBox, QButtonGroup, QCheckBox, QDialog,
+                               QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QMessageBox, QPushButton, QScrollArea, QSlider, QSpinBox,
+                               QStackedWidget, QTimeEdit, QVBoxLayout, QWidget)
 
 from .fluent_widgets import SegmentedControl, ToggleSwitch
 from .pet_chat import code_ok, new_code
@@ -204,7 +204,9 @@ class SettingsDialog(QDialog):
         self.dnd_end = QTimeEdit(QTime.fromString(settings.dnd_end, "HH:mm"))
         for t in (self.dnd_start, self.dnd_end):
             t.setDisplayFormat("HH:mm")
-            t.setFixedWidth(64)
+            t.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)   # no arrows eating width
+            t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            t.setFixedWidth(54)
         self.dnd_schedule.toggled.connect(self._sync_enabled)
 
         self.autostart = ToggleSwitch()
