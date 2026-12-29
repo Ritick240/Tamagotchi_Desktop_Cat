@@ -242,7 +242,7 @@ class PetWindow(QWidget):
         else:
             if self._before_watch is not None:
                 self.body.x = self._before_watch
-            physics.land(self.body, self.world.ground_below(self.body.x))
+            physics.land(self.body, self.world.ground_below(self.body.x, self.body.y))
             physics.walk(self.body, 0.0, self.half_width, self.world.bounds())
         self._ride_prev = None
         self._apply_position()
@@ -439,6 +439,15 @@ class PetWindow(QWidget):
             if body.mode == Mode.GROUNDED:
                 dx = self._out.direction * self._out.speed * dt
                 at_l, at_r = physics.walk(body, dx, self.half_width, self.world.bounds())
+                # Step onto a contiguous neighbouring monitor instead of turning at its edge.
+                if (at_r and self._out.direction > 0) or (at_l and self._out.direction < 0):
+                    nb = self.world.adjacent_ground(body.surface, self._out.direction)
+                    if nb is not None:
+                        body.surface = nb
+                        body.y = nb.y
+                        lo, hi = physics.feet_range(nb, self.half_width, self.world.bounds())
+                        body.x = min(max(body.x, lo), hi)
+                        at_l = at_r = False
 
         self._sense_cursor(now)
         inputs = self._make_inputs(at_l, at_r)
@@ -587,7 +596,7 @@ class PetWindow(QWidget):
     def _on_world_changed(self) -> None:
         body = self.body
         if body.mode == Mode.GROUNDED and (body.surface is None or body.surface.hwnd is None):
-            physics.land(body, self.world.ground_below(body.x))
+            physics.land(body, self.world.ground_below(body.x, body.y))
             physics.walk(body, 0.0, self.half_width, self.world.bounds())
             self._apply_position()
 

@@ -81,6 +81,41 @@ def phys_to_logical(px: float, py: float, screens: list[ScreenMap]) -> tuple[flo
     return px, py  # off every screen: best effort (identical when dpr == 1)
 
 
+def ground_at(grounds: list[Surface], x: float, y: float | None = None) -> Surface | None:
+    """The screen ground under column `x` (the one at/just below feet `y` when monitors overlap).
+
+    Falls back to the horizontally nearest ground when `x` lands in a dead zone between monitors,
+    so the pet never teleports to the primary screen on an offset or stacked layout.
+    """
+    here = [g for g in grounds if g.left <= x < g.right]
+    if here:
+        if y is None:
+            return min(here, key=lambda g: g.y)       # topmost ground at this column
+        below = [g for g in here if g.y >= y] or here
+        return min(below, key=lambda g: g.y)          # nearest ground at or below the feet
+    if not grounds:
+        return None
+    return min(grounds, key=lambda g: min(abs(x - g.left), abs(x - g.right)))
+
+
+def adjacent_ground(grounds: list[Surface], surface: Surface, direction: int,
+                    max_gap: float = 2.0, max_step: float = 48.0) -> Surface | None:
+    """A screen ground that continues past `surface`'s edge in `direction` (+1 right, -1 left).
+
+    Lets a grounded pet step from one monitor onto a contiguous neighbour at a similar height
+    instead of turning around at the screen edge. Returns None when there is no such neighbour.
+    """
+    best: Surface | None = None
+    best_gap = max_gap
+    for g in grounds:
+        if g.left == surface.left and g.right == surface.right and g.y == surface.y:
+            continue                                   # the surface itself
+        gap = (g.left - surface.right) if direction > 0 else (surface.left - g.right)
+        if abs(gap) <= best_gap and abs(g.y - surface.y) <= max_step:
+            best, best_gap = g, abs(gap)
+    return best
+
+
 def subtract_intervals(lo: float, hi: float, cuts: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """[lo, hi] minus the union of `cuts` (open intervals), as sorted closed pieces."""
     pieces = [(lo, hi)]
@@ -273,11 +308,17 @@ class World(QObject):
     def screens(self) -> list[ScreenMap]:
         return list(self._screens)
 
-    def ground_below(self, x: float) -> Surface:
-        for g, _top in self._grounds:
-            if g.left <= x < g.right:
-                return g.as_surface()
+    def ground_below(self, x: float, y: float | None = None) -> Surface:
+        g = ground_at([gr.as_surface() for gr, _top in self._grounds], x, y)
+        if g is not None:
+            return g
         return World.ground_of(QGuiApplication.primaryScreen()).as_surface()
+
+    def adjacent_ground(self, surface: Surface, direction: int) -> Surface | None:
+        """Screen ground to step onto past `surface`'s `direction` edge, or None (window tops excluded)."""
+        if surface is None or surface.hwnd is not None:
+            return None
+        return adjacent_ground([gr.as_surface() for gr, _top in self._grounds], surface, direction)
 
     # windows -------------------------------------------------------------------
     def surfaces(self, headroom: float, force: bool = False) -> list[Surface]:
