@@ -11,14 +11,15 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QLabel, QProgressBar, QVBoxL
 from .needs import Needs
 
 STYLE = """
-QFrame#panel { background: #22202f; border: 2px solid #5ecdba; border-radius: 8px; }
-QLabel { color: #e8fff8; font-size: 9pt; }
-QLabel#title { font-weight: bold; font-size: 10pt; color: #5ecdba; }
-QLabel#sub { color: #a9b8c8; }
-QProgressBar { background: #3a3850; border: 1px solid #14131c; border-radius: 3px;
-               height: 10px; text-align: center; color: transparent; }
+QFrame#panel { background: #22202f; border: 2px solid #5ecdba; border-radius: 6px; }
+QLabel { color: #e8fff8; font-size: 8pt; }
+QLabel#title { font-weight: bold; font-size: 9pt; color: #5ecdba; }
+QLabel#sub { color: #a9b8c8; font-size: 7pt; }
+QProgressBar { background: #3a3850; border: 1px solid #14131c; border-radius: 2px;
+               height: 7px; text-align: center; color: transparent; }
 QProgressBar::chunk { border-radius: 2px; }
 """
+BAR_WIDTH = 96          # compact bar width (px)
 BAR_COLORS = {"good": "#5ecdba", "mid": "#ffc446", "low": "#ff7896"}
 
 
@@ -63,9 +64,9 @@ class StatsPanel(QWidget):
         outer.addWidget(frame)
 
         grid = QGridLayout(frame)
-        grid.setContentsMargins(10, 8, 10, 10)
-        grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(5)
+        grid.setContentsMargins(8, 5, 8, 6)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(2)
         self.title = QLabel(name_provider())
         self.title.setObjectName("title")
         grid.addWidget(self.title, 0, 0, 1, 3)
@@ -76,10 +77,10 @@ class StatsPanel(QWidget):
             grid.addWidget(QLabel(label), row, 0)
             bar = QProgressBar()
             bar.setRange(0, 100)
-            bar.setFixedWidth(120)
+            bar.setFixedWidth(BAR_WIDTH)
             grid.addWidget(bar, row, 1)
             val = QLabel("0")
-            val.setMinimumWidth(24)
+            val.setMinimumWidth(20)
             val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             grid.addWidget(val, row, 2)
             self.bars[key], self.values[key] = bar, val
@@ -92,9 +93,9 @@ class StatsPanel(QWidget):
             name = QLabel(label)
             bar = QProgressBar()
             bar.setRange(0, 100)
-            bar.setFixedWidth(120)
+            bar.setFixedWidth(BAR_WIDTH)
             val = QLabel("—")
-            val.setMinimumWidth(24)
+            val.setMinimumWidth(20)
             val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             grid.addWidget(name, row, 0)
             grid.addWidget(bar, row, 1)
