@@ -244,7 +244,22 @@ class ByteApp(QObject):
         log.info("settings dialog opened")
         dlg = SettingsDialog(self.settings, autostart.is_enabled(), self.pet.reset)
         dlg.applied.connect(self.apply_settings)
+        self._place_near_pet(dlg)
         self._show_dialog("settings", dlg)
+
+    def _place_near_pet(self, dlg) -> None:
+        """Open `dlg` beside the pet (preferring its left), kept on the pet's screen."""
+        pet = self.window.frameGeometry()
+        screen = QGuiApplication.screenAt(pet.center()) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        w, h = dlg.width(), dlg.height()
+        x = pet.left() - w - 12                      # to the left of the pet...
+        if x < area.left():
+            x = pet.right() + 12                     # ...or the right if there's no room
+        y = pet.center().y() - h // 2
+        x = max(area.left() + 8, min(x, area.right() - w - 8))
+        y = max(area.top() + 8, min(y, area.bottom() - h - 8))
+        dlg.move(x, y)
 
     # -- settings -------------------------------------------------------------------------
     def _save(self) -> None:
