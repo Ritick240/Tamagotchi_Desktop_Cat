@@ -169,14 +169,14 @@ class SettingsDialog(QDialog):
         self._fit_to_content(rail.width())
 
     def _fit_to_content(self, rail_width: int) -> None:
-        """Open just wide enough for the widest tab, so nothing is clipped; stay resizable."""
+        """Open wide enough for the widest tab so nothing is clipped; stay resizable."""
         need = 0
         for i in range(self.stack.count()):
             page = self.stack.widget(i).widget()      # the page inside the scroll area
-            need = max(need, page.sizeHint().width())
-        width = min(max(need + rail_width + 40, 400), 560)   # + rail, margins, scrollbar slack
+            need = max(need, page.minimumSizeHint().width())
+        width = min(max(need + rail_width + 56, 460), 620)   # + rail, margins, scrollbar, slack
         self.setMinimumSize(360, 380)
-        self.resize(width, 452)
+        self.resize(width, 460)
 
     # -- fields ---------------------------------------------------------------------------
     def _build_fields(self, settings: Settings, start_with_windows: bool) -> None:
@@ -270,6 +270,9 @@ class SettingsDialog(QDialog):
         area.setWidgetResizable(True)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         area.setWidget(page)
+        # Keep the page from being squeezed below what its rows need, so the scroll area
+        # shows a horizontal scrollbar (instead of clipping) when the window is narrow.
+        page.setMinimumWidth(page.minimumSizeHint().width())
         return area
 
     def _row(self, label: str | None, *controls: QWidget, label_stretch: int = 1) -> QWidget:
