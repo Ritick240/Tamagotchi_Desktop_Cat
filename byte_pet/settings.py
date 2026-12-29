@@ -44,6 +44,7 @@ class Settings:
     act_bored: bool = True         # bored after a couple of quiet minutes
     act_scratch: bool = True       # stays bored -> claws at the screen, leaves marks for a while
     act_apps: bool = True          # comments on the app you switch to (editor, browser, …)
+    system_alerts: bool = False    # pet speaks up on CPU/memory spikes, low battery, lost internet
     scratch_marks_s: int = 20      # how long marks stay before fading (seconds)
     scratch_max_marks: int = 3     # most marks on screen at once
     # surprises

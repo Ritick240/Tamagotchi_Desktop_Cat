@@ -19,7 +19,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from . import world as win
 from .audio import AudioMeter
-from .awareness import Awareness, Sample, dnd_active, is_bored
+from .awareness import Awareness, Sample, SystemAlerts, dnd_active, is_bored
 from .settings import Settings
 
 log = logging.getLogger(__name__)
@@ -27,6 +27,17 @@ log = logging.getLogger(__name__)
 TICK_MS = 1000
 CPU_EVERY_S = 2.0
 BATTERY_EVERY_S = 30.0
+NET_EVERY_S = 5.0
+
+
+def network_up() -> bool:
+    """A non-loopback network adapter is up (WiFi/Ethernet connected). No traffic is sent — this
+    reflects the adapter being up, not upstream ISP reachability. Unknown errors assume online."""
+    try:
+        stats = psutil.net_if_stats()
+    except Exception:
+        return True
+    return any(st.isup and "loopback" not in name.lower() for name, st in stats.items())
 
 
 def minute_of_day(t: float | None = None) -> int:
@@ -42,18 +53,22 @@ class SystemWatcher(QObject):
         self.window = window
         self.settings = settings
         self.awareness = Awareness()
+        self.alerts = SystemAlerts()
         self.dnd = False
         self.on_away: Callable[[], None] = lambda: None
         self.on_back: Callable[[], None] = lambda: None
         self.on_coffee_due: Callable[[], None] = lambda: None
         self.on_app_remark: Callable[[str], None] = lambda category: None
+        self.on_system_alert: Callable[[str], None] = lambda key: None
         self.audio = AudioMeter()
         self._watching = False         # the pet is in watch mode
         self._was_fullscreen = False
         self._auto_hidden = False
         self._next_cpu = 0.0
         self._next_battery = 0.0
+        self._next_net = 0.0
         self._battery: tuple[float | None, bool] = (None, True)
+        self._online: bool | None = None
         psutil.cpu_percent(interval=None)     # prime: the first call always returns 0
 
         self._timer = QTimer(self)
@@ -66,10 +81,18 @@ class SystemWatcher(QObject):
 
     # -- sampling -----------------------------------------------------------------------
     def _sample(self, now: float) -> Sample:
-        cpu = None
+        alerts_on = self.settings.system_alerts
+        cpu = mem = None
         if now >= self._next_cpu:
             self._next_cpu = now + CPU_EVERY_S
             cpu = psutil.cpu_percent(interval=None)
+            if alerts_on:
+                mem = psutil.virtual_memory().percent
+        if alerts_on and now >= self._next_net:
+            self._next_net = now + NET_EVERY_S
+            self._online = network_up()
+        elif not alerts_on:
+            self._online = None        # stop reporting (and re-arm) when the feature is off
         if now >= self._next_battery:
             self._next_battery = now + BATTERY_EVERY_S
             try:
@@ -85,7 +108,8 @@ class SystemWatcher(QObject):
         process = win.foreground_process_name() if want_process else ""
         return Sample(now=now, idle_s=win.seconds_since_input(), minute_of_day=minute_of_day(),
                       cpu_pct=cpu, battery_pct=pct, plugged=plugged,
-                      fullscreen=fullscreen, audio_peak=peak, fg_process=process)
+                      fullscreen=fullscreen, audio_peak=peak, fg_process=process,
+                      mem_pct=mem, online=self._online)
 
     def tick(self) -> None:
         try:
@@ -107,6 +131,11 @@ class SystemWatcher(QObject):
                 self.on_coffee_due()
             elif ev == "app" and self._can_remark():
                 self.on_app_remark(a.fg_app)
+        if self.settings.system_alerts:
+            for key in self.alerts.update(sample):
+                log.info("alert: %s", key)
+                if self._can_alert():
+                    self.on_system_alert(key)
         self._update_visibility()
         s = self.settings
         self.window.system_inputs = dict(
@@ -119,6 +148,10 @@ class SystemWatcher(QObject):
         """Only comment on an app when the pet is actually around and not being quiet."""
         return (self.settings.act_apps and not self.settings.dnd and not self._watching
                 and self.window.isVisible())
+
+    def _can_alert(self) -> bool:
+        """Only speak a system alert when the pet is around and not being kept quiet."""
+        return (not self.settings.dnd and not self._watching and self.window.isVisible())
 
     def _update_visibility(self) -> None:
         """Full screen: hide, or watch along (video + "Watch with me"); back to normal after."""

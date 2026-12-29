@@ -140,6 +140,8 @@ class Sample:
     fullscreen: bool = False
     audio_peak: float | None = None    # output peak meter 0..1; None = unknown
     fg_process: str = ""               # foreground process name (only needed when full screen)
+    mem_pct: float | None = None       # RAM in use, 0..100; None = not measured (keep last)
+    online: bool | None = None         # a network adapter is up; None = not measured (keep last)
 
 
 class Awareness:
@@ -268,6 +270,111 @@ class Awareness:
         else:
             self._cool_since = None
         return []
+
+
+# -- opt-in spoken system alerts -------------------------------------------------------
+# Kept separate from Awareness's behaviour states (cpu_hot/low_battery) so these thresholds
+# can be tuned without changing how the pet looks. Each alert fires at most once until the
+# metric recovers (hysteresis) and no more than once per ALERT_COOLDOWN_S.
+CPU_SPIKE_PCT = 90.0
+CPU_SPIKE_CLEAR_PCT = 75.0
+MEM_SPIKE_PCT = 90.0
+MEM_SPIKE_CLEAR_PCT = 80.0
+BATTERY_ALERT_PCT = 10.0           # on battery power, below this -> "find a charger"
+BATTERY_ALERT_CLEAR_PCT = 20.0
+SPIKE_SUSTAIN_S = 5.0              # above threshold this long before it counts (ignore blips)
+ALERT_COOLDOWN_S = 5 * 60         # don't repeat the same alert more than once per this
+
+ALERT_REMARKS = {
+    "cpu_spike": ("whoa, the CPU's working hard 🥵", "something's really churning the CPU 💻",
+                  "the processor's maxing out! 🔥"),
+    "mem_spike": ("memory's almost full 🧠", "we're low on free RAM 📈",
+                  "running out of memory here!"),
+    "battery_alert": ("battery under 10% — find a charger! 🔋", "almost out of juice! 🪫",
+                      "plug me in soon? 🔌"),
+    "offline": ("uh oh, we lost the internet 📡", "no connection right now 🌐❌",
+                "the network dropped!"),
+    "online": ("back online! 🌐", "internet's back ✅"),
+}
+
+
+def alert_remark(key: str) -> str:
+    """A random friendly line for a system alert, or "" if the key is unknown."""
+    import random
+    lines = ALERT_REMARKS.get(key)
+    return random.choice(lines) if lines else ""
+
+
+class _SpikeGate:
+    """Edge detector for one metric: fires once when it stays in the 'alert' zone for `sustain`
+    seconds, then stays quiet until it recovers past `clear` (hysteresis) and `cooldown` elapses.
+    `above` selects the direction (True: alert when high, e.g. CPU; False: when low, e.g. battery)."""
+
+    def __init__(self, trigger: float, clear: float, sustain: float, cooldown: float,
+                 above: bool = True) -> None:
+        self.trigger, self.clear = trigger, clear
+        self.sustain, self.cooldown, self.above = sustain, cooldown, above
+        self._since: float | None = None
+        self._fired = False
+        self._last = -1e18
+
+    def _hot(self, v: float) -> bool:
+        return v >= self.trigger if self.above else v <= self.trigger
+
+    def _recovered(self, v: float) -> bool:
+        return v < self.clear if self.above else v > self.clear
+
+    def update(self, now: float, value: float) -> bool:
+        if self._recovered(value):
+            self._fired = False
+            self._since = None
+            return False
+        if not self._hot(value):          # between clear and trigger: hold current state
+            self._since = None
+            return False
+        if self._since is None:
+            self._since = now
+        if (not self._fired and now - self._since >= self.sustain
+                and now - self._last >= self.cooldown):
+            self._fired = True
+            self._last = now
+            return True
+        return False
+
+    def reset(self) -> None:
+        self._fired = False
+        self._since = None
+
+
+class SystemAlerts:
+    """Opt-in spoken alerts from system samples: CPU/memory spikes, low battery, lost connection.
+
+    Pure (no Qt/Win32): fed `Sample`s, returns a list of alert keys (see ALERT_REMARKS). The Qt
+    side turns each into a speech bubble (and decides whether the pet is allowed to speak)."""
+
+    def __init__(self) -> None:
+        self._cpu = _SpikeGate(CPU_SPIKE_PCT, CPU_SPIKE_CLEAR_PCT, SPIKE_SUSTAIN_S, ALERT_COOLDOWN_S)
+        self._mem = _SpikeGate(MEM_SPIKE_PCT, MEM_SPIKE_CLEAR_PCT, SPIKE_SUSTAIN_S, ALERT_COOLDOWN_S)
+        self._bat = _SpikeGate(BATTERY_ALERT_PCT, BATTERY_ALERT_CLEAR_PCT, 0.0, ALERT_COOLDOWN_S,
+                               above=False)
+        self._online: bool | None = None
+
+    def update(self, s: Sample) -> list[str]:
+        out: list[str] = []
+        if s.cpu_pct is not None and self._cpu.update(s.now, s.cpu_pct):
+            out.append("cpu_spike")
+        if s.mem_pct is not None and self._mem.update(s.now, s.mem_pct):
+            out.append("mem_spike")
+        if s.battery_pct is not None and not s.plugged:
+            if self._bat.update(s.now, s.battery_pct):
+                out.append("battery_alert")
+        else:                              # plugged in or no battery: not a low-battery situation
+            self._bat.reset()
+        if s.online is not None:
+            if self._online is not None and self._online != s.online:
+                out.append("online" if s.online else "offline")
+            self._online = s.online
+        return out
 
 
 def is_bored(idle_s: float) -> bool:

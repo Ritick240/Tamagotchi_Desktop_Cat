@@ -305,3 +305,58 @@ def test_a_music_app_does_not_also_make_a_spoken_remark():
     for t in range(0, int(APP_REACT_AFTER_S) + 3):
         evs += a.update(s(t, fg_process="spotify.exe"))
     assert "app" not in evs and a.music_app
+
+
+# -- opt-in spoken system alerts -------------------------------------------------------
+from byte_pet.awareness import (SystemAlerts, CPU_SPIKE_PCT, MEM_SPIKE_PCT,  # noqa: E402
+                                SPIKE_SUSTAIN_S, ALERT_COOLDOWN_S, BATTERY_ALERT_PCT)
+
+
+def test_cpu_spike_needs_to_be_sustained_then_fires_once():
+    al = SystemAlerts()
+    assert al.update(s(0, cpu_pct=99)) == []                       # blip: not yet
+    assert al.update(s(SPIKE_SUSTAIN_S - 0.1, cpu_pct=99)) == []
+    assert al.update(s(SPIKE_SUSTAIN_S, cpu_pct=99)) == ["cpu_spike"]
+    assert al.update(s(SPIKE_SUSTAIN_S + 1, cpu_pct=99)) == []      # stays hot: no repeat
+
+
+def test_cpu_spike_refires_only_after_recovery_and_cooldown():
+    al = SystemAlerts()
+    for t in (0, SPIKE_SUSTAIN_S):
+        al.update(s(t, cpu_pct=99))
+    al.update(s(10, cpu_pct=40))                                   # recovered (below clear)
+    # re-spikes immediately: cooldown not elapsed -> silent
+    assert al.update(s(11, cpu_pct=99)) == []
+    assert al.update(s(11 + SPIKE_SUSTAIN_S, cpu_pct=99)) == []
+    al.update(s(20, cpu_pct=40))                                   # recover again
+    t0 = 20 + ALERT_COOLDOWN_S
+    al.update(s(t0, cpu_pct=99))
+    assert al.update(s(t0 + SPIKE_SUSTAIN_S, cpu_pct=99)) == ["cpu_spike"]
+
+
+def test_memory_spike_fires():
+    al = SystemAlerts()
+    al.update(s(0, mem_pct=MEM_SPIKE_PCT + 5))
+    assert al.update(s(SPIKE_SUSTAIN_S, mem_pct=MEM_SPIKE_PCT + 5)) == ["mem_spike"]
+
+
+def test_battery_alert_only_on_battery_power():
+    al = SystemAlerts()
+    assert al.update(s(0, battery_pct=BATTERY_ALERT_PCT - 1, plugged=True)) == []   # charging
+    assert al.update(s(1, battery_pct=BATTERY_ALERT_PCT - 1, plugged=False)) == ["battery_alert"]
+    assert al.update(s(2, battery_pct=BATTERY_ALERT_PCT - 1, plugged=False)) == []  # once only
+
+
+def test_connectivity_edges():
+    al = SystemAlerts()
+    assert al.update(s(0, online=True)) == []        # first reading sets the baseline
+    assert al.update(s(1, online=True)) == []
+    assert al.update(s(2, online=False)) == ["offline"]
+    assert al.update(s(3, online=False)) == []
+    assert al.update(s(4, online=True)) == ["online"]
+
+
+def test_unmeasured_metrics_are_ignored():
+    al = SystemAlerts()
+    assert al.update(s(0)) == []                     # cpu/mem/online all None
+    assert al.update(s(100)) == []

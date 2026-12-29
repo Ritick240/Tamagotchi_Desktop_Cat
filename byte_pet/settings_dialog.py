@@ -32,6 +32,9 @@ BEHAVIOURS = (
                                   "scratch marks for a while (at most every 30 minutes)."),
     ("act_apps", "App reactions", "{pet} says a little something when you switch to an editor, "
                                   "browser, terminal and other apps he knows."),
+    ("system_alerts", "System alerts", "{pet} speaks up on a CPU or memory spike, when the battery "
+                                       "drops below 10% on battery power, or when the network "
+                                       "adapter goes down. Off by default."),
     ("friend_visits", "Friend visits", "{friend} drops by once or twice a day."),
     ("pet_can_die", "Pet can die", "If {pet} is neglected for a whole day he becomes a ghost "
                                    "(revive him from the tray). Off: he just stays sad."),
