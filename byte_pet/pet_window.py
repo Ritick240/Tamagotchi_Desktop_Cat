@@ -35,7 +35,7 @@ from PySide6.QtGui import (QContextMenuEvent, QCursor, QGuiApplication, QMouseEv
 from PySide6.QtWidgets import QApplication, QWidget
 
 from . import physics
-from .brain import Brain, BrainInputs, BrainOutput, Priority, RIGHT
+from .brain import Brain, BrainInputs, BrainOutput, LEFT, Priority, RIGHT
 from .cursor_sense import CursorSense
 from .needs import Needs
 from .overlay import assert_topmost, setup_overlay
@@ -484,10 +484,12 @@ class PetWindow(QWidget):
         if self.brain.playing:   # only then do x / cursor matter (keeps inputs stable otherwise)
             target_x = self.toy_x_getter() if self.toy_x_getter else float(QCursor.pos().x())
             extra.update(x=round(body.x), cursor_x=target_x, toy=self.toy_kind)
+        b = self.world.bounds()
+        corner = RIGHT if body.x >= (b.left + b.right) / 2 else LEFT   # nearest screen corner
         return BrainInputs(at_left_edge=at_l, at_right_edge=at_r,
                            dragging=body.mode == Mode.HELD,
                            airborne=body.mode == Mode.AIRBORNE, hopping=body.hopping,
-                           **mood, **extra)
+                           corner=corner, **mood, **extra)
 
     def _sense_cursor(self, now: float) -> None:
         """Look at / be curious about / be startled by the cursor (settings permitting)."""

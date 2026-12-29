@@ -240,7 +240,7 @@ def test_sad_pet_is_cheered_up_by_feeding_with_a_hop(qapp, tmp_path, monkeypatch
     pet = _pet(tmp_path)
     pet.needs.happiness, pet.needs.hunger = 10, 40
     pet.refresh_mood()
-    assert pet.sad and pet.window.pet_inputs == {"sad": True}
+    assert pet.sad and pet.window.pet_inputs == {"sad": True, "drowsy": False}
     hops = []
     monkeypatch.setattr("byte_pet.pet.QTimer.singleShot", lambda ms, fn: hops.append(ms))
     pet.feed()
@@ -267,6 +267,33 @@ def test_playing_cheers_up_a_sad_pet_and_hops(qapp, tmp_path, monkeypatch):
     monkeypatch.setattr(pet.window, "hop", lambda: hops.append(1))
     pet.play()
     assert not pet.sad and hops == [1]
+
+
+def test_drowsy_when_energy_low_and_left_alone(qapp, tmp_path):
+    from byte_pet.needs import DROWSY_AFTER_S
+    pet = _pet(tmp_path)
+    pet.needs.energy, pet.needs.happiness = 40, 80
+    pet._last_interaction -= DROWSY_AFTER_S + 1          # nobody's touched him in a while
+    pet.refresh_mood()
+    assert pet.window.pet_inputs.get("drowsy") is True
+
+    # once the brain reports he's reached a corner, the needs tick puts him to sleep
+    pet.brain._drowsing = True
+    pet.tick_needs()
+    assert pet.needs.asleep and pet._napping
+
+    # a poke wakes him
+    pet.on_clicked()
+    assert not pet.needs.asleep
+
+
+def test_not_drowsy_when_energy_is_fine(qapp, tmp_path):
+    from byte_pet.needs import DROWSY_AFTER_S
+    pet = _pet(tmp_path)
+    pet.needs.energy, pet.needs.happiness = 80, 80
+    pet._last_interaction -= DROWSY_AFTER_S + 1
+    pet.refresh_mood()
+    assert not pet.window.pet_inputs.get("drowsy")
 
 
 def test_animation_speed_follows_the_brain(qapp):

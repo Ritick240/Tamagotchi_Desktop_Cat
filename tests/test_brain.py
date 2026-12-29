@@ -538,3 +538,40 @@ def test_extend_play_keeps_a_session_alive_without_resetting():
     # at t=2.0 the original 1 s window would have closed; the refresh carries it past
     b.update(BrainInputs(toy="yarn", x=0.0, cursor_x=20.0, energy=80), 2.0)
     assert b.playing
+
+
+# -- drowsy: go to a corner and sleep when energy is low and nobody interacts -----------
+def test_drowsy_walks_toward_the_nearest_corner():
+    b = Brain(40, random.Random(1))
+    i = BrainInputs(drowsy=True, corner=LEFT, energy=40, happiness=50)
+    o = b.update(i, 0.0)
+    assert o.anim == "walk" and o.direction == LEFT and o.speed > 0
+    assert o.priority == Priority.USER_SLEEP and not b.drowsing
+
+
+def test_drowsy_sleeps_once_at_the_corner():
+    b = Brain(40, random.Random(1))
+    i = BrainInputs(drowsy=True, corner=RIGHT, at_right_edge=True, energy=40, happiness=50)
+    o = b.update(i, 0.0)
+    assert o.anim == "sleep" and o.priority == Priority.USER_SLEEP and b.drowsing
+
+
+def test_drowsy_overrides_tired_but_not_eat_or_drag_or_sleep():
+    b = Brain(40, random.Random(1))
+    # very low energy would otherwise be "tired"; drowsy makes him seek the corner instead
+    low = BrainInputs(drowsy=True, corner=RIGHT, at_right_edge=True, energy=5, happiness=50)
+    assert b.update(low, 0.0).anim == "sleep"
+    # eating still wins
+    b.start_eat(0.0, 2.0)
+    assert b.update(low, 0.1).anim == "eat"
+    # being dragged wins
+    assert b.update(BrainInputs(drowsy=True, dragging=True), 5.0).anim == "drag"
+    # already asleep: normal sleep path, not the drowsy corner-seek
+    o = b.update(BrainInputs(drowsy=True, asleep=True, at_right_edge=True, corner=RIGHT), 6.0)
+    assert o.anim == "sleep" and not b.drowsing
+
+
+def test_not_drowsy_behaves_normally():
+    b = Brain(40, random.Random(3))
+    o = b.update(BrainInputs(energy=40, happiness=50), 0.0)   # low energy but drowsy flag off
+    assert o.anim in ("idle", "walk") and not b.drowsing

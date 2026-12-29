@@ -2,7 +2,7 @@
 
 Priorities (highest first):
     ghost > drag > fall > debug > startled > celebrate (hop) > user_sleep > friend_visit
-    > eat > tired > play
+    > eat > drowsy > tired > play
     > watching > typing > music/dance > curious/look > sad > coffee break > bored
     > idle activities (reading/coffee) > walk/idle
 - debug: an animation forced from the hidden debug menu (timed).
@@ -13,6 +13,8 @@ Priorities (highest first):
   Nothing else reaches him (sleep, cursor, surprises); he can't be dragged.
 - friend_visit: the pet's friend is visiting: the pet waits, then waves (`greet`).
 - eat (one-shot). tired: low energy, a hot CPU or a low battery.
+- drowsy: energy below half and nobody's interacted with the pet for a while -> he trudges to
+  the nearest screen corner and sleeps there (the app then recovers energy; a poke/feed wakes him).
 - play: chase the cursor.  watching: a full-screen video is playing (with popcorn).
 - typing: you're typing steadily -> the pet sits and types along, tapping at your pace.
 - music: audio is playing -> headphones; when happy, sometimes `dance`. Dance is also
@@ -90,6 +92,8 @@ SAD_SPEED_FACTOR = 0.6
 SAD_LONG_IDLE_CHANCE = 0.5     # sad: long mopes are more likely...
 SAD_WALK_SECONDS = (1.5, 4.0)  # ...and walks are shorter
 
+DROWSY_SPEED_FACTOR = 0.55     # a slow, sleepy trudge toward the corner
+
 GHOST_SPEED_FACTOR = 0.5
 
 MUSIC_DANCE_EVERY_S = 30.0     # while music plays and the pet is happy, roll for a dance this often
@@ -121,6 +125,7 @@ class BrainInputs:
     x: float = 0.0              # the pet's feet x (for play)
     cursor_x: float | None = None   # the chase target's x (the cursor, or a toy)
     toy: str = ""                   # "" plain chase | "laser" (stalk/pounce) | "yarn" (run/bat)
+    corner: int = 0                 # LEFT / RIGHT: direction to the nearest screen corner (drowsy)
     # system awareness
     napping: bool = False       # you've been away for a while
     sweaty: bool = False        # CPU has been very busy
@@ -129,6 +134,7 @@ class BrainInputs:
     typing: bool = False        # you're typing steadily
     typing_speed: float = 1.0   # playback speed for `typing` (follows your typing rate)
     sad: bool = False           # unhappy, or lonely for a long time
+    drowsy: bool = False        # low energy and left alone: trudge to a corner and sleep
     # activities and surprises
     ghost: bool = False            # died of neglect ("Pet can die" mode)
     friend_visit: str = ""         # "" | "wait" (the friend is walking over) | "greet" (both wave)
@@ -179,6 +185,7 @@ class Brain:
         self._scratch_until = -1e18
         self._next_scratch = -1e18
         self._walk_away_until = -1e18
+        self._drowsing = False                         # asleep in a corner (low energy, left alone)
 
     @property
     def state(self) -> str:
@@ -228,6 +235,11 @@ class Brain:
     def scratching(self) -> bool:
         return self._scratch_until > -1e17
 
+    @property
+    def drowsing(self) -> bool:
+        """The pet has reached a corner and is sleeping there (the app puts needs to sleep)."""
+        return self._drowsing
+
     def force(self, anim: str, now: float, duration_s: float) -> None:
         """Debug menu: show `anim` for a while (below drag/fall only)."""
         self._debug = (anim, now + duration_s)
@@ -249,6 +261,7 @@ class Brain:
         return out
 
     def _decide(self, i: BrainInputs, now: float) -> BrainOutput:
+        self._drowsing = False
         if i.ghost:     # dead: nothing else matters, he just floats about
             self.stop_play()
             self._startled_until = self._dance_until = self._coffee_break_until = -1e18
@@ -275,6 +288,8 @@ class Brain:
             return self._out("greet" if i.friend_visit == "greet" else "idle", Priority.FRIEND_VISIT)
         if now < self._eat_until:      # eating shows even when he's tired
             return self._out("eat", Priority.EAT)
+        if i.drowsy:                   # low energy + left alone: go curl up in a corner
+            return self._drowse(i, now)
         tired_below = NIGHT_TIRED_BELOW if i.night else TIRED_BELOW
         if i.energy < tired_below or i.sweaty or i.low_battery:
             self.stop_play()
@@ -330,6 +345,19 @@ class Brain:
              swatted: bool = False, carrying: bool = False) -> BrainOutput:
         return BrainOutput(anim, self._direction, speed, prio, hop, anim_speed,
                            pounced, caught, swatted, carrying)
+
+    def _drowse(self, i: BrainInputs, now: float) -> BrainOutput:
+        """Trudge to the nearest screen corner and sleep there. Once arrived, `drowsing` is set
+        so the app puts the pet properly to sleep (energy recovers; a poke or feed wakes him)."""
+        self.stop_play()
+        corner = i.corner if i.corner in (LEFT, RIGHT) else self._direction
+        self._direction = corner
+        at_corner = ((corner == LEFT and i.at_left_edge)
+                     or (corner == RIGHT and i.at_right_edge))
+        if at_corner:
+            self._drowsing = True
+            return self._out("sleep", Priority.USER_SLEEP)
+        return self._out("walk", Priority.USER_SLEEP, speed=self.walk_speed * DROWSY_SPEED_FACTOR)
 
     def _play(self, i: BrainInputs, now: float) -> BrainOutput:
         if i.cursor_x is None:

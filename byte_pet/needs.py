@@ -51,6 +51,9 @@ SAD_BELOW = 30.0                   # sad when happiness is below this...
 LONELY_AFTER_S = 2 * HOUR          # ...or after this long (app running) without feed/play/click
 CHEER_UP_TO = 35.0                 # feeding or playing a sad pet lifts happiness to at least this
 
+DROWSY_BELOW = 50.0                # energy below this, and left alone for DROWSY_AFTER_S with no
+DROWSY_AFTER_S = 2 * 60            # feed/play/click, -> the pet trudges to a corner and sleeps
+
 GHOST_AFTER_S = DAY
 REVIVE = {"hunger": 30.0, "happiness": 35.0, "energy": 60.0}   # energy 60: awake even at night
 

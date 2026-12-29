@@ -12,7 +12,8 @@ from PySide6.QtCore import QObject, QPoint, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu
 
-from .needs import FULL_AT, PLAY_MIN_ENERGY, Needs, is_sad
+from .needs import (DROWSY_AFTER_S, DROWSY_BELOW, FULL_AT, PLAY_MIN_ENERGY,
+                    Needs, is_sad)
 from .notify import Notifier
 from .pet_window import PetWindow
 from .settings import PET_NAME, atomic_write_json, read_json
@@ -93,12 +94,20 @@ class Pet(QObject):
         events = self.needs.update(time.time())
         for ev in events:
             log.info("needs event: %s", ev)
-            if ev.startswith("evolved:"):
+            if ev == "woke_up":
+                self._napping = False
+            elif ev.startswith("evolved:"):
                 stage = ev.split(":", 1)[1]
                 self.notifier.toast(f"{self.name} grew up!",
                                     f"{self.name} is now {STAGE_NAMES.get(stage, stage)}.")
                 self.save()
         self.refresh_mood()
+        # Reached a corner while drowsy: actually fall asleep there so energy recovers (a poke,
+        # feed or play wakes him, and "you're back" after being away does too).
+        if self.brain.drowsing and not self.needs.asleep and not self.needs.ghost:
+            self.needs.sleep(time.time())
+            self._napping = True
+            self.window.think_now()
         if self.needs.hungry and not self.needs.asleep:
             self.notifier.toast(f"{self.name} is hungry",
                                 f"Feed him from the tray menu or right-click {self.name}.",
@@ -110,12 +119,17 @@ class Pet(QObject):
         return bool(self.window.pet_inputs.get("sad"))
 
     def refresh_mood(self) -> None:
-        """Sad: unhappy, or no feed/play/click for a long while (time the app has been running)."""
+        """Sad: unhappy, or no feed/play/click for a long while (time the app has been running).
+        Drowsy: low energy and left alone that long -> go sleep in a corner."""
         lonely_for = time.monotonic() - self._last_interaction
-        sad = is_sad(self.needs.happiness, lonely_for)
-        if sad != self.sad:
-            log.info("The pet is %s", "sad" if sad else "no longer sad")
-            self.window.pet_inputs = {"sad": sad}
+        n = self.needs
+        sad = is_sad(n.happiness, lonely_for)
+        drowsy = (not n.asleep and not n.ghost
+                  and n.energy < DROWSY_BELOW and lonely_for >= DROWSY_AFTER_S)
+        inputs = self.window.pet_inputs
+        if sad != bool(inputs.get("sad")) or drowsy != bool(inputs.get("drowsy")):
+            log.info("mood: sad=%s drowsy=%s", sad, drowsy)
+            self.window.pet_inputs = {"sad": sad, "drowsy": drowsy}
             self.window.think_now()
 
     def add_happiness(self, amount: float) -> None:
