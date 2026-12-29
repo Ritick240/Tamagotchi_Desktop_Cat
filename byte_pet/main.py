@@ -22,7 +22,9 @@ from .awareness import APP_REMARKS, alert_remark
 from .brain import Brain
 from .logs import route_qt_messages, setup_logging
 from .notify import Notifier
+from .needs import FULL_AT, PLAY_MIN_ENERGY
 from .pet import Pet
+from .pet_menu import DebugMenu, DebugMenuHooks, PetMenu, PetMenuHooks
 from .overlay import assert_topmost
 from .laser import LaserToy
 from .yarn import YarnToy
@@ -31,8 +33,10 @@ from .toy_window import Hearts
 from .scratch_marks import ScratchMarks
 from .pet_chat import MAX_TEXT as CHAT_MAX_TEXT, PetChat, load_sender_id
 from .pet_window import PetWindow
-from .settings import PET_NAME, SETTINGS_FILE, Settings, app_data_dir, load_settings, parse_args, save_settings
+from .settings import (FRIEND_NAME, PET_NAME, SETTINGS_FILE, Settings, app_data_dir,
+                       load_settings, parse_args, save_settings)
 from .settings_dialog import SettingsDialog
+from .surprises import TIMER_CHOICES_MIN
 from .single_instance import SingleInstance
 from .sounds import Sounds
 from .speech import PetSpeech
@@ -125,6 +129,51 @@ class ByteApp(QObject):
         app.aboutToQuit.connect(self.stop_laser)
         app.aboutToQuit.connect(self.stop_yarn)
         app.aboutToQuit.connect(self._close_minigame)
+        self._build_menus()
+
+    def _build_menus(self) -> None:
+        """Replace the native right-click / debug menus with the Fluent flyouts."""
+        emotes = tuple((code, label.split()[-1]) for code, label in EMOTE_MENU)
+        self._pet_menu = PetMenu(PetMenuHooks(
+            needs=lambda: self.pet.needs, name=PET_NAME, friend=FRIEND_NAME,
+            feed=self.pet.feed, play=self.pet.play, toggle_sleep=self.pet.toggle_sleep,
+            stats=self.pet.show_stats, settings=self.open_settings, hide=self.window.hide,
+            revive=self.pet.revive,
+            is_dnd=lambda: self.watcher.dnd, dnd_reason=lambda: self.watcher.dnd_reason,
+            toggle_dnd=self.toggle_dnd,
+            laser_active=lambda: self.laser is not None, yarn_active=lambda: self.yarn is not None,
+            yarn_available=lambda: "yarn_ball" in self.window.sheet.toys,
+            start_laser=self.start_laser, start_yarn=self.start_yarn,
+            start_minigame=self.start_minigame,
+            stop_toy=lambda: (self.stop_laser(), self.stop_yarn()),
+            timer_active=self.surprises.timer_active, timer_left=self.surprises.timer_left_min,
+            set_timer=self.surprises.set_timer, cancel_timer=self.surprises.cancel_timer,
+            timer_choices=TIMER_CHOICES_MIN, full_at=FULL_AT, play_min_energy=PLAY_MIN_ENERGY,
+            chat_active=lambda: self.chat.active and not self.window.is_ghost,
+            chat_online=lambda: self.chat.online, message=self.send_chat_message, poke=self.poke,
+            emotes=emotes, emote=self.send_emote))
+
+        events = (
+            ("Startled", "#ff8fb8", self.window.startle),
+            ("Dance", "#c3a6ff", self.surprises.dance),
+            ("Friend visit", "#c3a6ff", self.surprises.friend_visit),
+            ("Coffee break", "#7fd1a8", self.surprises.coffee_break),
+            ("Timer done", "#f5b400", self.surprises._timer_done),
+            ("Scratch", "#7fd1a8", lambda: (self.surprises.brain.start_scratch(time.monotonic()),
+                                            self.window.think_now())),
+            ("Become a ghost", "#8b92a0",
+             lambda: self.pet.revive() if self.pet.needs.ghost else self.surprises.make_ghost()),
+        )
+        self._debug_menu = DebugMenu(DebugMenuHooks(
+            events=events,
+            anim_names=lambda: sorted(self.window.sheet.animations),
+            play_anim=self.surprises._debug_anim,
+            stop_anim=lambda: self.surprises._debug_anim("idle")))
+
+        self.window.menu_requested.disconnect(self.pet.show_menu)
+        self.window.menu_requested.connect(self._pet_menu.popup)
+        self.window.debug_menu_requested.disconnect(self.surprises.show_debug_menu)
+        self.window.debug_menu_requested.connect(self._debug_menu.popup)
 
     def show_pet(self) -> None:
         """Another launch asked us to show up."""

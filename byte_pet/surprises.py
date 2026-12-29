@@ -196,6 +196,14 @@ class Surprises(QObject):
         self._user_timer.stop()
         self._user_timer_minutes = 0
 
+    def timer_active(self) -> bool:
+        return self._user_timer.isActive()
+
+    def timer_left_min(self) -> int:
+        if not self._user_timer.isActive():
+            return 0
+        return max(0, round((self._user_timer_ends - time.monotonic()) / 60))
+
     def _timer_done(self) -> None:
         minutes, self._user_timer_minutes = self._user_timer_minutes, 0
         log.info("timer done (%d min)", minutes)
