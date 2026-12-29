@@ -88,8 +88,6 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"{PET_NAME} settings")
         self.setStyleSheet(STYLE)
-        self.setMinimumSize(380, 430)
-        self.resize(408, 468)
         self._settings = settings
         self._reset_pet = reset_pet
 
@@ -168,6 +166,17 @@ class SettingsDialog(QDialog):
         self._tab_group.button(0).setChecked(True)
         self._select_tab(0)
         self._sync_enabled()
+        self._fit_to_content(rail.width())
+
+    def _fit_to_content(self, rail_width: int) -> None:
+        """Open just wide enough for the widest tab, so nothing is clipped; stay resizable."""
+        need = 0
+        for i in range(self.stack.count()):
+            page = self.stack.widget(i).widget()      # the page inside the scroll area
+            need = max(need, page.sizeHint().width())
+        width = min(max(need + rail_width + 40, 400), 560)   # + rail, margins, scrollbar slack
+        self.setMinimumSize(360, 380)
+        self.resize(width, 452)
 
     # -- fields ---------------------------------------------------------------------------
     def _build_fields(self, settings: Settings, start_with_windows: bool) -> None:
@@ -259,7 +268,7 @@ class SettingsDialog(QDialog):
     def _scroll(self, page: QWidget) -> QScrollArea:
         area = QScrollArea()
         area.setWidgetResizable(True)
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         area.setWidget(page)
         return area
 
