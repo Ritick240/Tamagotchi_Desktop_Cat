@@ -37,6 +37,8 @@ from .single_instance import SingleInstance
 from .sounds import Sounds
 from .speech import PetSpeech
 from .system_watch import SystemWatcher
+from . import weather
+from .weather import WeatherService
 from .tray import Tray
 from .surprises import Surprises
 from .typing_watch import TypingWatch
@@ -104,6 +106,9 @@ class ByteApp(QObject):
         self.chat.emoted.connect(self._on_chat_emote)
         self.chat.sent.connect(self._on_chat_sent)
         self._configure_chat()
+        self.weather = WeatherService(parent=app)
+        self.weather.report.connect(self._on_weather)
+        self._configure_weather()
 
         self._dialogs: dict[str, QObject] = {}
         self.tray.set_actions(self._fill_tray)
@@ -113,6 +118,7 @@ class ByteApp(QObject):
         app.aboutToQuit.connect(lambda: self.typing.set_enabled(False))
         app.aboutToQuit.connect(self.surprises.friend.stop)
         app.aboutToQuit.connect(self.chat.stop)
+        app.aboutToQuit.connect(self.weather.stop)
         app.aboutToQuit.connect(self.scratch_marks.clear)
         app.aboutToQuit.connect(self.stop_laser)
         app.aboutToQuit.connect(self.stop_yarn)
@@ -205,6 +211,7 @@ class ByteApp(QObject):
         self.watcher.settings = new
         self._update_tooltip()
         self._configure_chat()
+        self._configure_weather()
         self.scratch_marks.life_s = new.scratch_marks_s
         self.scratch_marks.max_marks = new.scratch_max_marks
         self.watcher.refresh_dnd()
@@ -349,6 +356,20 @@ class ByteApp(QObject):
         text = alert_remark(key)
         if text:
             self.speech.say_note(text, 5)
+
+    # -- weather --------------------------------------------------------------------------------
+    def _configure_weather(self) -> None:
+        s = self.settings
+        try:
+            self.weather.configure(s.weather_enabled, s.weather_auto, s.weather_location)
+        except Exception:
+            log.exception("weather could not start")
+
+    def _on_weather(self, code: int, temp_c: float) -> None:
+        if not self.window.isVisible() or self.settings.dnd or self.watcher.dnd:
+            return
+        temp = None if temp_c != temp_c else temp_c      # NaN -> unknown
+        self.speech.say_note(weather.remark_for(code, temp), 5)
 
     # -- pet chat -----------------------------------------------------------------------------
     def _configure_chat(self) -> None:

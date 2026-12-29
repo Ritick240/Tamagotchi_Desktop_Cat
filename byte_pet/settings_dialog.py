@@ -138,6 +138,16 @@ class SettingsDialog(QDialog):
         self._chat_widgets = (self.chat_name, self.chat_code, new_btn, copy_btn, self.poke_text)
         self.chat.toggled.connect(self._sync_enabled)
 
+        self.weather = QCheckBox("Let my pet comment on the weather")
+        self.weather.setChecked(settings.weather_enabled)
+        self.weather_city = QLineEdit(settings.weather_location)
+        self.weather_city.setMaxLength(60)
+        self.weather_city.setPlaceholderText("City, e.g. Lucknow")
+        self.weather_auto = QCheckBox("Detect my location automatically")
+        self.weather_auto.setChecked(settings.weather_auto)
+        self.weather.toggled.connect(self._sync_enabled)
+        self.weather_auto.toggled.connect(self._sync_enabled)
+
         reset = QPushButton("Reset pet…")
         reset.clicked.connect(self._confirm_reset)
 
@@ -171,6 +181,15 @@ class SettingsDialog(QDialog):
         chat_note.setWordWrap(True)
         chat_note.setStyleSheet("color: palette(placeholder-text);")
         form.addRow("", chat_note)
+        form.addRow("Weather:", self.weather)
+        form.addRow("City:", self.weather_city)
+        form.addRow("", self.weather_auto)
+        weather_note = QLabel("Off by default. Weather comes from Open-Meteo (no account). "
+                              "Typing a city sends only that city. \"Detect automatically\" instead "
+                              "sends your IP address to ipapi.co to guess your location.")
+        weather_note.setWordWrap(True)
+        weather_note.setStyleSheet("color: palette(placeholder-text);")
+        form.addRow("", weather_note)
         form.addRow("Startup:", self.autostart)
         form.addRow("Pet:", reset)
 
@@ -190,6 +209,9 @@ class SettingsDialog(QDialog):
         self.dnd_end.setEnabled(on)
         for w in self._chat_widgets:
             w.setEnabled(self.chat.isChecked())
+        weather_on = self.weather.isChecked()
+        self.weather_auto.setEnabled(weather_on)
+        self.weather_city.setEnabled(weather_on and not self.weather_auto.isChecked())
         scratch = self.behaviours["act_scratch"].isChecked()
         self.marks_s.setEnabled(scratch)
         self.marks_max.setEnabled(scratch)
@@ -210,6 +232,9 @@ class SettingsDialog(QDialog):
             chat_name=self.chat_name.text().strip(),
             chat_code=self.chat_code.text().strip(),
             poke_text=self.poke_text.text().strip(),
+            weather_enabled=self.weather.isChecked(),
+            weather_auto=self.weather_auto.isChecked(),
+            weather_location=self.weather_city.text().strip(),
             typing_detection=self.typing.isChecked(),
             **{name: box.isChecked() for name, box in self.behaviours.items()},
         )

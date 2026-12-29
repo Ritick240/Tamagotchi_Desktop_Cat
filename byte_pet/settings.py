@@ -55,6 +55,10 @@ class Settings:
     chat_name: str = ""            # shown to your friend
     chat_code: str = field(default="", repr=False)   # shared secret: never logged
     poke_text: str = "👋 Hi!"      # what a one-click "Poke" sends to your friend's pet
+    # weather remarks (off by default; the pet comments on the weather for your city)
+    weather_enabled: bool = False
+    weather_auto: bool = False     # detect location by IP instead of using weather_location
+    weather_location: str = ""     # a city name, e.g. "Lucknow"
 
     def validate(self) -> None:
         if self.fps_set not in VALID_FPS:
@@ -78,6 +82,8 @@ class Settings:
             raise ValueError("chat_code must be text")
         if not isinstance(self.poke_text, str) or len(self.poke_text) > 100:
             raise ValueError("poke_text must be text of at most 100 characters")
+        if not isinstance(self.weather_location, str) or len(self.weather_location) > 60:
+            raise ValueError("weather_location must be text of at most 60 characters")
 
     @property
     def dnd_minutes(self) -> tuple[int, int]:
