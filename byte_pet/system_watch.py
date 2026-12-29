@@ -69,6 +69,8 @@ class SystemWatcher(QObject):
         self._next_net = 0.0
         self._battery: tuple[float | None, bool] = (None, True)
         self._online: bool | None = None
+        self.cpu_pct: float | None = None     # latest readings, for the stats panel
+        self.mem_pct: float | None = None
         psutil.cpu_percent(interval=None)     # prime: the first call always returns 0
 
         self._timer = QTimer(self)
@@ -81,17 +83,16 @@ class SystemWatcher(QObject):
 
     # -- sampling -----------------------------------------------------------------------
     def _sample(self, now: float) -> Sample:
-        alerts_on = self.settings.system_alerts
         cpu = mem = None
         if now >= self._next_cpu:
             self._next_cpu = now + CPU_EVERY_S
             cpu = psutil.cpu_percent(interval=None)
-            if alerts_on:
-                mem = psutil.virtual_memory().percent
-        if alerts_on and now >= self._next_net:
+            mem = psutil.virtual_memory().percent
+            self.cpu_pct, self.mem_pct = cpu, mem      # latest, for the stats panel
+        if self.settings.system_alerts and now >= self._next_net:
             self._next_net = now + NET_EVERY_S
             self._online = network_up()
-        elif not alerts_on:
+        elif not self.settings.system_alerts:
             self._online = None        # stop reporting (and re-arm) when the feature is off
         if now >= self._next_battery:
             self._next_battery = now + BATTERY_EVERY_S

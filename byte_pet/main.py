@@ -82,6 +82,7 @@ class ByteApp(QObject):
         self.watcher.on_coffee_due = self.surprises.coffee_break
         self.watcher.on_app_remark = self._on_app_remark
         self.watcher.on_system_alert = self._on_system_alert
+        self.pet.panel.set_system_provider(lambda: (self.watcher.cpu_pct, self.watcher.mem_pct))
         self.window.debug_menu_requested.connect(self.surprises.show_debug_menu)
         self.scratch_marks = ScratchMarks(settings.scratch_marks_s, settings.scratch_max_marks)
         self.window.scratched.connect(self._on_scratched)

@@ -22,6 +22,16 @@ QProgressBar::chunk { border-radius: 2px; }
 BAR_COLORS = {"good": "#5ecdba", "mid": "#ffc446", "low": "#ff7896"}
 
 
+def need_color(v: float) -> str:
+    """Pet needs: higher is better (green), lower is bad (red)."""
+    return BAR_COLORS["good"] if v >= 50 else BAR_COLORS["mid"] if v >= 25 else BAR_COLORS["low"]
+
+
+def load_color(v: float) -> str:
+    """System load: lower is calm (green), higher is hot (red)."""
+    return BAR_COLORS["good"] if v < 60 else BAR_COLORS["mid"] if v < 85 else BAR_COLORS["low"]
+
+
 def format_age(days: float) -> str:
     if days < 1 / 24:
         return f"{max(1, int(days * 24 * 60))} min"
@@ -34,7 +44,9 @@ def format_age(days: float) -> str:
 class StatsPanel(QWidget):
     def __init__(self, needs_provider: Callable[[], Needs],
                  sad_provider: Callable[[], bool] = lambda: False,
-                 name_provider: Callable[[], str] = lambda: "Miso") -> None:
+                 name_provider: Callable[[], str] = lambda: "Miso",
+                 system_provider: Callable[[], tuple[float | None, float | None]] | None = None
+                 ) -> None:
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -42,6 +54,7 @@ class StatsPanel(QWidget):
         self._needs = needs_provider
         self._sad = sad_provider
         self._name = name_provider
+        self._system = system_provider
 
         frame = QFrame(self)
         frame.setObjectName("panel")
@@ -70,13 +83,36 @@ class StatsPanel(QWidget):
             val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             grid.addWidget(val, row, 2)
             self.bars[key], self.values[key] = bar, val
+
+        # System load (CPU / RAM): shown only when a system_provider is wired in.
+        self.sys_bars: dict[str, QProgressBar] = {}
+        self.sys_values: dict[str, QLabel] = {}
+        self.sys_widgets: list[QWidget] = []
+        for row, (key, label) in enumerate((("cpu", "CPU"), ("ram", "RAM")), start=4):
+            name = QLabel(label)
+            bar = QProgressBar()
+            bar.setRange(0, 100)
+            bar.setFixedWidth(120)
+            val = QLabel("—")
+            val.setMinimumWidth(24)
+            val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            grid.addWidget(name, row, 0)
+            grid.addWidget(bar, row, 1)
+            grid.addWidget(val, row, 2)
+            self.sys_bars[key], self.sys_values[key] = bar, val
+            self.sys_widgets += [name, bar, val]
+
         self.sub = QLabel("")
         self.sub.setObjectName("sub")
-        grid.addWidget(self.sub, 4, 0, 1, 3)
+        grid.addWidget(self.sub, 6, 0, 1, 3)
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self.refresh)
+
+    def set_system_provider(self, provider: Callable[[], tuple[float | None, float | None]]) -> None:
+        """Wire in a source of (cpu%, ram%) so the panel can show system load."""
+        self._system = provider
 
     def refresh(self) -> None:
         n = self._needs()
@@ -86,10 +122,26 @@ class StatsPanel(QWidget):
         for key, bar in self.bars.items():
             v = getattr(n, key)
             bar.setValue(round(v))
-            color = BAR_COLORS["good"] if v >= 50 else BAR_COLORS["mid"] if v >= 25 else BAR_COLORS["low"]
-            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; }}")
+            bar.setStyleSheet(f"QProgressBar::chunk {{ background: {need_color(v)}; }}")
             self.values[key].setText(str(round(v)))
+        self._refresh_system()
         self.sub.setText(f"Age {format_age(n.age_days(time.time()))} · care {n.care_score:.0f}%")
+
+    def _refresh_system(self) -> None:
+        """Fill the CPU / RAM bars, or hide them when there's no system reading."""
+        stats = self._system() if self._system else None
+        for key, value in zip(("cpu", "ram"), stats or (None, None)):
+            bar, val = self.sys_bars[key], self.sys_values[key]
+            if value is None:
+                bar.setValue(0)
+                val.setText("—")
+            else:
+                bar.setValue(round(value))
+                bar.setStyleSheet(f"QProgressBar::chunk {{ background: {load_color(value)}; }}")
+                val.setText(f"{round(value)}%")
+        if stats is None:
+            for w in self.sys_widgets:
+                w.hide()
 
     def show_near(self, anchor: QRect) -> None:
         """Show above `anchor` (the pet's window rect), kept inside the anchor's screen."""
