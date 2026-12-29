@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, Q
                                QProgressBar, QPushButton, QVBoxLayout, QWidget)
 
 from . import weather
+from .needs import FULL_AT
 
 INK = "#1b1b1f"
 MUTED = "#5d6470"
@@ -39,6 +40,7 @@ QLabel {{ color: {INK}; font-family: "Segoe UI Variable","Segoe UI",sans-serif; 
 QPushButton#act {{ border: 0; background: transparent; font-size: 12px; font-weight: 600;
                    color: {INK}; }}
 QPushButton#act:hover {{ background: #f2f4f8; }}
+QPushButton#act:disabled {{ color: #aab0ba; background: transparent; }}
 """
 
 
@@ -275,6 +277,8 @@ class StatsPanel(QWidget):
             gauge.set_value(getattr(n, key))
         if "Sleep" in self._buttons:
             self._buttons["Sleep"].setText("Wake" if n.asleep else "Sleep")
+        if "Feed" in self._buttons:
+            self._buttons["Feed"].setEnabled(n.hunger < FULL_AT and not n.ghost)
         self._refresh_system()
         self._refresh_weather()
 

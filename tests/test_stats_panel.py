@@ -74,3 +74,14 @@ def test_buttons_run_actions_and_sleep_relabels(qapp):
 def test_buttons_hidden_without_actions(qapp):
     panel = StatsPanel(_needs)
     assert panel.btnrow.isHidden()
+
+
+def test_feed_button_disabled_when_full(qapp):
+    n = _needs()
+    panel = StatsPanel(lambda: n, on_feed=lambda: None, on_play=lambda: None, on_sleep=lambda: None)
+    n.hunger = 60
+    panel.refresh()
+    assert panel._buttons["Feed"].isEnabled()
+    n.hunger = 98          # at/above FULL_AT (95)
+    panel.refresh()
+    assert not panel._buttons["Feed"].isEnabled()
