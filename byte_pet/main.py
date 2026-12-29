@@ -248,15 +248,16 @@ class ByteApp(QObject):
         self._show_dialog("settings", dlg)
 
     def _place_near_pet(self, dlg) -> None:
-        """Open `dlg` beside the pet (preferring its left), kept on the pet's screen."""
+        """Open `dlg` above the pet (centred on it), kept within the screen's usable area so it
+        never slips behind the taskbar."""
         pet = self.window.frameGeometry()
         screen = QGuiApplication.screenAt(pet.center()) or QGuiApplication.primaryScreen()
-        area = screen.availableGeometry()
+        area = screen.availableGeometry()            # excludes the taskbar
         w, h = dlg.width(), dlg.height()
-        x = pet.left() - w - 12                      # to the left of the pet...
-        if x < area.left():
-            x = pet.right() + 12                     # ...or the right if there's no room
-        y = pet.center().y() - h // 2
+        x = pet.center().x() - w // 2
+        y = pet.top() - h - 8                         # sit just above the pet...
+        if y < area.top():
+            y = pet.bottom() + 8                     # ...or below it if there's no room above
         x = max(area.left() + 8, min(x, area.right() - w - 8))
         y = max(area.top() + 8, min(y, area.bottom() - h - 8))
         dlg.move(x, y)
