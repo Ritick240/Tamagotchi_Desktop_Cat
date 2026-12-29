@@ -76,6 +76,15 @@ def test_buttons_hidden_without_actions(qapp):
     assert panel.btnrow.isHidden()
 
 
+def test_more_button_opens_settings_and_hides(qapp):
+    opened = []
+    panel = StatsPanel(_needs, settings_action=lambda: opened.append(1))
+    panel.show()
+    panel.more.click()
+    assert opened == [1]
+    assert panel.isHidden()
+
+
 def test_feed_button_disabled_when_full(qapp):
     n = _needs()
     panel = StatsPanel(lambda: n, on_feed=lambda: None, on_play=lambda: None, on_sleep=lambda: None)

@@ -31,6 +31,9 @@ QLabel {{ color: {INK}; font-family: "Segoe UI Variable","Segoe UI",sans-serif; 
 #title {{ font-size: 14px; font-weight: 600; }}
 #sub {{ color: {MUTED}; font-size: 11px; }}
 #tile {{ background: #fde7cf; border-radius: 9px; font-size: 20px; }}
+#more {{ border: 0; background: transparent; color: {MUTED}; font-size: 17px; font-weight: 700;
+         border-radius: 6px; }}
+#more:hover {{ background: #eef1f6; }}
 #syscard {{ background: #f2f4f8; border-radius: 8px; }}
 #weathercard {{ background: #eaf3fc; border-radius: 8px; }}
 #wicon {{ font-size: 20px; }}
@@ -101,7 +104,8 @@ class StatsPanel(QWidget):
                  weather_provider: Callable[[], tuple | None] | None = None,
                  on_feed: Callable[[], None] | None = None,
                  on_play: Callable[[], None] | None = None,
-                 on_sleep: Callable[[], None] | None = None) -> None:
+                 on_sleep: Callable[[], None] | None = None,
+                 settings_action: Callable[[], None] | None = None) -> None:
         super().__init__(None, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -112,6 +116,7 @@ class StatsPanel(QWidget):
         self._system = system_provider
         self._weather = weather_provider
         self._actions = {"Feed": on_feed, "Play": on_play, "Sleep": on_sleep}
+        self._settings_action = settings_action
 
         frame = QFrame(self)
         frame.setObjectName("panel")
@@ -154,8 +159,15 @@ class StatsPanel(QWidget):
         self.subtitle.setObjectName("sub")
         col.addWidget(self.title)
         col.addWidget(self.subtitle)
+        self.more = QPushButton("⋯")
+        self.more.setObjectName("more")
+        self.more.setFixedSize(28, 28)
+        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.more.setToolTip("Settings")
+        self.more.clicked.connect(self._open_settings)
         head.addWidget(tile)
         head.addLayout(col, 1)
+        head.addWidget(self.more, 0, Qt.AlignmentFlag.AlignTop)
         return head
 
     def _build_rings(self) -> QHBoxLayout:
@@ -259,6 +271,14 @@ class StatsPanel(QWidget):
 
     def set_weather_provider(self, provider: Callable[[], tuple | None]) -> None:
         self._weather = provider
+
+    def set_settings_action(self, action: Callable[[], None]) -> None:
+        self._settings_action = action
+
+    def _open_settings(self) -> None:
+        self.hide()                      # the popup would close on focus-out anyway
+        if self._settings_action is not None:
+            self._settings_action()
 
     def _do(self, key: str) -> None:
         action = self._actions.get(key)
