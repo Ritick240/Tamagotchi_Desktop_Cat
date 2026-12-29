@@ -49,7 +49,7 @@ TABS = (
 )
 
 STYLE = """
-QDialog { background: #f3f5f9; color: #1b1b1f; font-size: 13px;
+QDialog { background: #f3f5f9; color: #1b1b1f; font-size: 12px;
           font-family: "Segoe UI Variable","Segoe UI",sans-serif; }
 QLabel { color: #1b1b1f; }
 #rail { background: #eef1f6; border-right: 1px solid #e1e5ec; }
@@ -57,7 +57,7 @@ QPushButton#tab { border: 0; border-radius: 8px; background: transparent; color:
                   font-size: 11px; font-weight: 600; padding: 6px 0; }
 QPushButton#tab:checked { background: #ffffff; color: #005fb8; border-left: 3px solid #005fb8; }
 #header { background: #fde7cf; border-radius: 10px; }
-#headTitle { font-size: 15px; font-weight: 600; }
+#headTitle { font-size: 14px; font-weight: 600; }
 #headQuip { font-size: 12px; color: #6b4a2a; }
 #card { background: #ffffff; border: 1px solid #e1e5ec; border-radius: 8px; }
 #sep { background: #eef1f6; max-height: 1px; min-height: 1px; }
@@ -88,7 +88,8 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(f"{PET_NAME} settings")
         self.setStyleSheet(STYLE)
-        self.setMinimumSize(500, 600)
+        self.setMinimumSize(380, 430)
+        self.resize(408, 468)
         self._settings = settings
         self._reset_pet = reset_pet
 
@@ -97,9 +98,9 @@ class SettingsDialog(QDialog):
         # tab rail + stacked pages
         rail = QWidget()
         rail.setObjectName("rail")
-        rail.setFixedWidth(72)
+        rail.setFixedWidth(60)
         rail_v = QVBoxLayout(rail)
-        rail_v.setContentsMargins(6, 8, 6, 8)
+        rail_v.setContentsMargins(5, 6, 5, 6)
         rail_v.setSpacing(4)
         self._tab_group = QButtonGroup(self)
         self._tab_group.setExclusive(True)
@@ -110,7 +111,7 @@ class SettingsDialog(QDialog):
             btn = QPushButton(f"{icon}\n{label}")
             btn.setObjectName("tab")
             btn.setCheckable(True)
-            btn.setFixedHeight(56)
+            btn.setFixedHeight(46)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _=False, idx=i: self._select_tab(idx))
             self._tab_group.addButton(btn, i)
@@ -125,12 +126,12 @@ class SettingsDialog(QDialog):
         self.head_quip.setWordWrap(True)
         header = QFrame()
         header.setObjectName("header")
-        header.setMinimumHeight(60)
+        header.setMinimumHeight(46)
         head_h = QHBoxLayout(header)
-        head_h.setContentsMargins(12, 8, 12, 8)
+        head_h.setContentsMargins(10, 6, 10, 6)
         head_h.setSpacing(10)
         pet_icon = QLabel("🐱")
-        pet_icon.setStyleSheet("font-size: 30px;")
+        pet_icon.setStyleSheet("font-size: 24px;")
         head_text = QVBoxLayout()
         head_text.setSpacing(2)
         head_text.addWidget(self.head_title)
@@ -139,8 +140,8 @@ class SettingsDialog(QDialog):
         head_h.addLayout(head_text, 1)
 
         right = QVBoxLayout()
-        right.setContentsMargins(12, 12, 14, 0)
-        right.setSpacing(10)
+        right.setContentsMargins(10, 8, 10, 0)
+        right.setSpacing(7)
         right.addWidget(header)
         right.addWidget(self.stack, 1)
 
@@ -160,7 +161,7 @@ class SettingsDialog(QDialog):
         layout.setSpacing(8)
         layout.addLayout(body, 1)
         wrap = QHBoxLayout()
-        wrap.setContentsMargins(14, 0, 14, 12)
+        wrap.setContentsMargins(12, 0, 12, 8)
         wrap.addWidget(buttons)
         layout.addLayout(wrap)
 
@@ -182,7 +183,7 @@ class SettingsDialog(QDialog):
 
         self.speed = QSlider(Qt.Orientation.Horizontal)
         self.speed.setRange(int(SPEED_RANGE[0]), int(SPEED_RANGE[1]))
-        self.speed.setFixedWidth(130)
+        self.speed.setFixedWidth(108)
         self.speed.setValue(round(settings.walk_speed))
 
         self.sounds = ToggleSwitch()
@@ -210,7 +211,7 @@ class SettingsDialog(QDialog):
             chip.setCheckable(True)
             chip.setChecked(bool(getattr(settings, name)))
             chip.setCursor(Qt.CursorShape.PointingHandCursor)
-            chip.setFixedHeight(44)
+            chip.setFixedHeight(36)
             chip.setToolTip(tip.format(pet=PET_NAME, friend=FRIEND_NAME))
             self.behaviours[name] = chip
         self.behaviours["act_scratch"].toggled.connect(self._sync_enabled)
@@ -264,9 +265,9 @@ class SettingsDialog(QDialog):
 
     def _row(self, label: str | None, *controls: QWidget, label_stretch: int = 1) -> QWidget:
         w = QWidget()
-        w.setMinimumHeight(48)
+        w.setMinimumHeight(38)
         h = QHBoxLayout(w)
-        h.setContentsMargins(12, 4, 12, 4)
+        h.setContentsMargins(12, 2, 12, 2)
         h.setSpacing(10)
         if label is not None:
             h.addWidget(QLabel(label), label_stretch)
@@ -306,7 +307,7 @@ class SettingsDialog(QDialog):
         page.setObjectName("page")
         v = QVBoxLayout(page)
         v.setContentsMargins(0, 0, 4, 4)
-        v.setSpacing(10)
+        v.setSpacing(7)
         return page, v
 
     # -- pages ----------------------------------------------------------------------------
@@ -327,7 +328,7 @@ class SettingsDialog(QDialog):
                                "full-screen app is in front."))
         reset = QPushButton("Reset pet…")
         reset.setObjectName("danger")
-        reset.setFixedHeight(34)
+        reset.setFixedHeight(30)
         reset.clicked.connect(self._confirm_reset)
         reset_row = QHBoxLayout()
         reset_row.addStretch(1)
