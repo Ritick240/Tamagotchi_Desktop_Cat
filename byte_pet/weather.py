@@ -69,6 +69,20 @@ def condition(code: int) -> str:
     return CLEAR                         # 0 (clear) and anything unrecognised
 
 
+CONDITION_LABELS = {CLEAR: "Clear", CLOUDY: "Cloudy", FOG: "Fog",
+                    RAIN: "Rain", SNOW: "Snow", THUNDER: "Thunderstorm"}
+CONDITION_EMOJI = {CLEAR: "☀️", CLOUDY: "☁️", FOG: "🌫️",
+                   RAIN: "🌧️", SNOW: "❄️", THUNDER: "⛈️"}
+
+
+def condition_label(code: int) -> str:
+    return CONDITION_LABELS[condition(code)]
+
+
+def condition_emoji(code: int) -> str:
+    return CONDITION_EMOJI[condition(code)]
+
+
 def remark_for(code: int, temp_c: float | None = None) -> str:
     """A friendly line for the current weather. On a plain clear/cloudy day a very hot or very
     cold temperature changes what the pet says."""
@@ -165,6 +179,7 @@ class WeatherService(QObject):
         self._city = ""
         self._loc: tuple[float, float, str] | None = None
         self._last_condition: str | None = None
+        self._last: tuple[int, float | None, str] | None = None   # (code, temp, place) for the panel
         self._busy = False
         self._timer = QTimer(self)
         self._timer.setInterval(POLL_MS)
@@ -176,8 +191,10 @@ class WeatherService(QObject):
         if (enabled, auto, city) != (self._enabled, self._auto, self._city):
             self._loc = None                 # location inputs changed: re-resolve
             self._last_condition = None      # ...and let the next reading speak up
+            self._last = None
         self._enabled, self._auto, self._city = enabled, auto, city
         if not enabled:
+            self._last = None
             self._timer.stop()
             return
         self._timer.start()
@@ -185,6 +202,10 @@ class WeatherService(QObject):
 
     def stop(self) -> None:
         self._timer.stop()
+
+    def current(self) -> tuple[int, float | None, str] | None:
+        """Latest (weather_code, temp_c, place) for the stats panel, or None when off/not yet known."""
+        return self._last
 
     def _poll(self) -> None:
         if not self._enabled or self._busy or (not self._auto and not self._city):
@@ -206,6 +227,8 @@ class WeatherService(QObject):
         if result is None:
             return
         code, temp = result
+        place = loc[2] if loc else ""
+        self._last = (int(code), temp, place)
         cat = condition(code)
         if cat != self._last_condition:
             self._last_condition = cat

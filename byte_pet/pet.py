@@ -46,7 +46,8 @@ class Pet(QObject):
         self.state_path = state_path
         self.needs = self._load()
         window.needs = self.needs
-        self.panel = StatsPanel(lambda: self.needs, lambda: self.sad, lambda: self.name)
+        self.panel = StatsPanel(lambda: self.needs, lambda: self.sad, lambda: self.name,
+                                on_feed=self.feed, on_play=self.play, on_sleep=self.toggle_sleep)
         self._last_pat = -1e18
 
         window.clicked.connect(self.on_clicked)

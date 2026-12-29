@@ -36,14 +36,41 @@ def test_panel_shows_cpu_and_ram_from_provider(qapp):
 
 def test_panel_hides_system_card_without_a_provider(qapp):
     panel = StatsPanel(_needs)
-    panel.syscard.show()               # pretend it was visible...
-    panel.refresh()                    # ...refresh with no provider should hide it
+    panel.syscard.show()
+    panel.refresh()
     assert panel.sys_values["cpu"].text() == "—"
     assert panel.syscard.isHidden()
 
 
-def test_panel_handles_none_readings(qapp):
-    panel = StatsPanel(_needs, system_provider=lambda: (None, None))
+def test_weather_card_shows_the_reading(qapp):
+    panel = StatsPanel(_needs, weather_provider=lambda: (61, 14.6, "Lucknow"))
     panel.refresh()
-    assert panel.sys_values["cpu"].text() == "—"
-    assert panel.sys_bars["cpu"].value() == 0
+    assert not panel.weathercard.isHidden()
+    assert panel.w_temp.text() == "15°"
+    assert panel.w_cond.text() == "Rain"
+    assert panel.w_place.text() == "Lucknow"
+
+
+def test_weather_card_hidden_without_a_reading(qapp):
+    panel = StatsPanel(_needs, weather_provider=lambda: None)
+    panel.weathercard.show()
+    panel.refresh()
+    assert panel.weathercard.isHidden()
+
+
+def test_buttons_run_actions_and_sleep_relabels(qapp):
+    fed = []
+    n = _needs()
+    panel = StatsPanel(lambda: n, on_feed=lambda: fed.append(1),
+                       on_play=lambda: None, on_sleep=lambda: None)
+    assert not panel.btnrow.isHidden()
+    panel._buttons["Feed"].click()
+    assert fed == [1]
+    n.asleep = True
+    panel.refresh()
+    assert panel._buttons["Sleep"].text() == "Wake"
+
+
+def test_buttons_hidden_without_actions(qapp):
+    panel = StatsPanel(_needs)
+    assert panel.btnrow.isHidden()

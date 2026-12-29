@@ -108,6 +108,7 @@ class ByteApp(QObject):
         self._configure_chat()
         self.weather = WeatherService(parent=app)
         self.weather.report.connect(self._on_weather)
+        self.pet.panel.set_weather_provider(self.weather.current)
         self._configure_weather()
 
         self._dialogs: dict[str, QObject] = {}
