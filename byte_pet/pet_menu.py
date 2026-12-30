@@ -133,11 +133,11 @@ class PetMenu(QWidget):
         self._card = QFrame(self)
         self._card.setObjectName("card")
         self._card.setFixedWidth(256)
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(28)
-        shadow.setOffset(0, 10)
-        shadow.setColor(QColor(30, 45, 70, 56))
-        self._card.setGraphicsEffect(shadow)
+        self._shadow = QGraphicsDropShadowEffect(self)
+        self._shadow.setBlurRadius(28)
+        self._shadow.setOffset(0, 10)
+        self._shadow.setColor(QColor(30, 45, 70, 56))
+        self._card.setGraphicsEffect(self._shadow)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(16, 10, 16, 20)
         outer.addWidget(self._card)
@@ -175,12 +175,11 @@ class PetMenu(QWidget):
         return go
 
     def _goto(self, index: int) -> None:
+        # The popup keeps a fixed height (set in _rebuild) so navigating between pages never
+        # resizes it. A plain page swap under the drop-shadow effect still leaves the new page
+        # blank until a mouse event, so invalidate the effect and repaint the card right away.
         self.stack.setCurrentIndex(index)
-        page = self.stack.currentWidget()
-        self.stack.setFixedHeight(page.sizeHint().height())
-        self.adjustSize()
-        # Resizing a translucent popup with a drop-shadow effect leaves the new page's region
-        # unpainted until a mouse event dirties it; repaint the card now so it shows immediately.
+        self._shadow.update()
         self._card.update()
         self.repaint()
 
@@ -190,9 +189,11 @@ class PetMenu(QWidget):
             w = self.stack.widget(0)
             self.stack.removeWidget(w)
             w.deleteLater()
-        self.stack.addWidget(self._main_page())
-        self.stack.addWidget(self._play_page())
-        self.stack.addWidget(self._timer_page())
+        pages = (self._main_page(), self._play_page(), self._timer_page())
+        for page in pages:
+            self.stack.addWidget(page)
+        # Fix the height to the tallest page so switching pages never resizes the popup.
+        self.stack.setFixedHeight(max(p.sizeHint().height() for p in pages))
 
     def _main_page(self) -> QWidget:
         n = self.h.needs()
