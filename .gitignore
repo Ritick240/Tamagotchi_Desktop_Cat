@@ -20,3 +20,7 @@ desktop.ini
 
 # Art source drops (not needed to build or run; the used sprites live in assets/)
 animation/
+
+# release artifacts
+*.zip
+ByteBuddy-v*-windows.zip
