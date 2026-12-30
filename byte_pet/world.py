@@ -310,16 +310,20 @@ class World(QObject):
             self._screens.append(ScreenMap(g.x(), g.y(), g.width(), g.height(), float(s.devicePixelRatio())))
             self._grounds.append((World.ground_of(s), g.y()))
         self._surfaces_at = -1e9
-
-    def bounds(self) -> Bounds:
-        """Bounding box of all screens (logical px)."""
+        # Screens/grounds only change here, but the ground query helpers run every frame; cache the
+        # derived ground-Surface snapshot and bounding box so the hot path doesn't rebuild them.
+        self._ground_surfaces = [g.as_surface() for g, _top in self._grounds]
         xs = [(m.x, m.x + m.w) for m in self._screens]
         ys = [(m.y, m.y + m.h) for m in self._screens]
-        return Bounds(min(a for a, _ in xs), min(a for a, _ in ys),
-                      max(b for _, b in xs), max(b for _, b in ys))
+        self._bounds = Bounds(min(a for a, _ in xs), min(a for a, _ in ys),
+                              max(b for _, b in xs), max(b for _, b in ys))
+
+    def bounds(self) -> Bounds:
+        """Bounding box of all screens (logical px); cached, refreshed on a screen-config change."""
+        return self._bounds
 
     def grounds(self) -> list[Surface]:
-        return [g.as_surface() for g, _top in self._grounds]
+        return self._ground_surfaces
 
     @staticmethod
     def screen_at(x: int, y: int) -> QScreen:
@@ -336,20 +340,20 @@ class World(QObject):
         return list(self._screens)
 
     def ground_below(self, x: float, y: float | None = None) -> Surface:
-        g = ground_at([gr.as_surface() for gr, _top in self._grounds], x, y)
+        g = ground_at(self._ground_surfaces, x, y)
         if g is not None:
             return g
         return World.ground_of(QGuiApplication.primaryScreen()).as_surface()
 
     def ground_span(self, x: float, y: float) -> tuple[float, float]:
         """Left/right of the continuous floor (contiguous same-height monitor grounds) under `x`."""
-        return ground_span([gr.as_surface() for gr, _top in self._grounds], x, y)
+        return ground_span(self._ground_surfaces, x, y)
 
     def adjacent_ground(self, surface: Surface, direction: int) -> Surface | None:
         """Screen ground to step onto past `surface`'s `direction` edge, or None (window tops excluded)."""
         if surface is None or surface.hwnd is not None:
             return None
-        return adjacent_ground([gr.as_surface() for gr, _top in self._grounds], surface, direction)
+        return adjacent_ground(self._ground_surfaces, surface, direction)
 
     # windows -------------------------------------------------------------------
     def surfaces(self, headroom: float, force: bool = False) -> list[Surface]:

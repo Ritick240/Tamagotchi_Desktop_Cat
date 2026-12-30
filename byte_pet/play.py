@@ -51,7 +51,12 @@ class ToyPlay:
         self._last_dx: float | None = None
         self._pounces = 0
 
-    def step(self, dx: float, now: float) -> PlayStep:
+    def step(self, dx: float, now: float, far: bool = False) -> PlayStep:
+        if far:
+            # The toy is on another monitor: run toward it and don't stalk/pounce (that would look
+            # like leaping between screens). Reset so no stalk carries over once it's on our screen.
+            self.reset()
+            return PlayStep("run", RUN_SPEED_FACTOR)
         if self._phase == "pounce":
             return self._pounce(dx, now)
         if self._phase == "cooldown":

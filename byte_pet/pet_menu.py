@@ -179,9 +179,8 @@ class PetMenu(QWidget):
         # resizes it. A plain page swap under the drop-shadow effect still leaves the new page
         # blank until a mouse event, so invalidate the effect and repaint the card right away.
         self.stack.setCurrentIndex(index)
-        self._shadow.update()
-        self._card.update()
-        self.repaint()
+        self._shadow.update()   # invalidate the drop-shadow's cached source (the page changed)
+        self.repaint()          # synchronous repaint of the card + new page, so neither stays blank
 
     # -- pages ----------------------------------------------------------------------------
     def _rebuild(self) -> None:
