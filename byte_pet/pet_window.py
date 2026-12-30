@@ -505,7 +505,7 @@ class PetWindow(QWidget):
             extra.update(x=round(body.x), cursor_x=target_x, toy=self.toy_kind)
             if self.toy_kind == "laser":   # run across a monitor seam instead of pouncing across it
                 pet_screen = World.screen_at(round(body.x), round(body.y))
-                toy_screen = QGuiApplication.screenAt(QCursor.pos()) or pet_screen
+                toy_screen = World.screen_at(round(target_x), round(body.y))
                 extra["toy_far_screen"] = pet_screen is not toy_screen
         b = self.world.bounds()
         corner = RIGHT if body.x >= (b.left + b.right) / 2 else LEFT   # nearest screen corner
