@@ -503,6 +503,10 @@ class PetWindow(QWidget):
         if self.brain.playing:   # only then do x / cursor matter (keeps inputs stable otherwise)
             target_x = self.toy_x_getter() if self.toy_x_getter else float(QCursor.pos().x())
             extra.update(x=round(body.x), cursor_x=target_x, toy=self.toy_kind)
+            if self.toy_kind == "laser":   # run across a monitor seam instead of pouncing across it
+                pet_screen = World.screen_at(round(body.x), round(body.y))
+                toy_screen = QGuiApplication.screenAt(QCursor.pos()) or pet_screen
+                extra["toy_far_screen"] = pet_screen is not toy_screen
         b = self.world.bounds()
         corner = RIGHT if body.x >= (b.left + b.right) / 2 else LEFT   # nearest screen corner
         return BrainInputs(at_left_edge=at_l, at_right_edge=at_r,

@@ -504,6 +504,19 @@ def test_toy_play_chases_a_far_toy_then_pounces_at_a_near_one():
     assert isinstance(landed.caught, bool)
 
 
+def test_laser_on_another_screen_runs_across_instead_of_pouncing():
+    # The dot is close in x but on a different monitor: the pet runs toward it and never pounces,
+    # so it walks across the seam instead of leaping between screens.
+    b = Brain(40.0)
+    b.start_play(0.0, duration_s=60.0)
+    near_but_far_screen = BrainInputs(toy="laser", toy_far_screen=True, x=0.0, cursor_x=30.0, energy=80)
+    for t in range(0, 400):      # 20 s at 0.05 s steps: would have pounced long ago if allowed
+        out = b.update(near_but_far_screen, t * 0.05)
+        assert not out.pounced
+        assert out.anim == "run"
+    assert out.speed > 0
+
+
 def test_a_plain_chase_is_unaffected_by_the_toy_machine():
     b = Brain(40.0)
     b.start_play(0.0)

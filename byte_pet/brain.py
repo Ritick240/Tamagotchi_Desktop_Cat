@@ -37,7 +37,7 @@ import random
 from dataclasses import dataclass
 from enum import IntEnum
 
-from .play import ToyPlay, YarnPlay
+from .play import RUN_SPEED_FACTOR, ToyPlay, YarnPlay
 
 
 class Priority(IntEnum):
@@ -125,6 +125,7 @@ class BrainInputs:
     x: float = 0.0              # the pet's feet x (for play)
     cursor_x: float | None = None   # the chase target's x (the cursor, or a toy)
     toy: str = ""                   # "" plain chase | "laser" (stalk/pounce) | "yarn" (run/bat)
+    toy_far_screen: bool = False    # the toy is on a different monitor: run across, don't pounce yet
     corner: int = 0                 # LEFT / RIGHT: direction to the nearest screen corner (drowsy)
     # system awareness
     napping: bool = False       # you've been away for a while
@@ -379,11 +380,17 @@ class Brain:
 
     def _play_laser(self, i: BrainInputs, dx: float, now: float) -> BrainOutput:
         """Chase / stalk / pounce at the laser dot. `ToyPlay` decides; we move the pet."""
-        step = self._toy_play.step(dx, now)
         if dx:
             self._direction = RIGHT if dx > 0 else LEFT
         at_edge = ((self._direction == LEFT and i.at_left_edge)
                    or (self._direction == RIGHT and i.at_right_edge))
+        if i.toy_far_screen:
+            # Dot is on another monitor: just run across the seam. Don't stalk/pounce (that would
+            # look like leaping between screens); resume the crouch-and-pounce once on its screen.
+            self._toy_play.reset()
+            speed = 0.0 if at_edge else self.walk_speed * RUN_SPEED_FACTOR
+            return self._out("run", Priority.PLAY, speed=speed)
+        step = self._toy_play.step(dx, now)
         speed = 0.0 if at_edge else self.walk_speed * step.speed_factor
         return self._out(step.anim, Priority.PLAY, speed=speed,
                          pounced=step.pounced, caught=step.caught)
