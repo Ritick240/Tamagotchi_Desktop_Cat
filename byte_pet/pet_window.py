@@ -509,10 +509,11 @@ class PetWindow(QWidget):
                 # The pet simply walks between screens and only pounces once settled on the dot's
                 # monitor. Hysteresis: it becomes "here" only after the whole sprite is on the dot's
                 # screen (no straddle-pounce), and stays "here" until its centre leaves that screen
-                # (no jitter when the dot sits right next to the seam). We only know the dot's x, so
-                # its screen is resolved at the pet's own row (body.y); the pet can only walk
-                # horizontally anyway, so this run-across assumes side-by-side monitors.
-                toy_screen = World.screen_at(round(target_x), round(body.y))
+                # (no jitter when the dot sits right next to the seam). The dot is the cursor, so
+                # resolve its screen at the cursor's real row (not body.y, which can fall below a
+                # shorter neighbouring monitor and mis-resolve to the primary screen).
+                cur = QCursor.pos()
+                toy_screen = World.screen_at(round(target_x), cur.y())
                 if self._toy_far:
                     le = World.screen_at(round(max(b.left, body.x - self.half_width)), round(body.y))
                     re = World.screen_at(round(min(b.right - 1, body.x + self.half_width)), round(body.y))
