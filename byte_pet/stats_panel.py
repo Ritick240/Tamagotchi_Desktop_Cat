@@ -287,7 +287,9 @@ class StatsPanel(QWidget):
     def _do(self, key: str) -> None:
         if key == "Play" and self._play_menu is not None:   # open the play flyout, not chase
             self.hide()
-            self._play_menu()
+            # Defer to the next tick: opening another Qt.Popup synchronously lets this click's
+            # mouse-release reach it as an outside click and collapse it immediately.
+            QTimer.singleShot(0, self._play_menu)
             return
         action = self._actions.get(key)
         if action is not None:

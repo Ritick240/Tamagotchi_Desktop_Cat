@@ -92,8 +92,9 @@ def test_play_button_opens_play_menu_when_set(qapp):
     panel.set_play_menu_action(lambda: rec.append("menu"))
     panel.show()
     panel._buttons["Play"].click()
-    assert rec == ["menu"]          # opened the flyout, did NOT chase
     assert panel.isHidden()
+    qapp.processEvents()            # the flyout opens on the next tick, not synchronously
+    assert rec == ["menu"]          # opened the flyout, did NOT chase
 
 
 def test_play_button_chases_without_menu_action(qapp):
