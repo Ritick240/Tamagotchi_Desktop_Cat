@@ -85,6 +85,25 @@ def test_more_button_opens_settings_and_hides(qapp):
     assert panel.isHidden()
 
 
+def test_play_button_opens_play_menu_when_set(qapp):
+    rec = []
+    panel = StatsPanel(_needs, on_feed=lambda: None, on_play=lambda: rec.append("chase"),
+                       on_sleep=lambda: None)
+    panel.set_play_menu_action(lambda: rec.append("menu"))
+    panel.show()
+    panel._buttons["Play"].click()
+    assert rec == ["menu"]          # opened the flyout, did NOT chase
+    assert panel.isHidden()
+
+
+def test_play_button_chases_without_menu_action(qapp):
+    rec = []
+    panel = StatsPanel(_needs, on_feed=lambda: None, on_play=lambda: rec.append("chase"),
+                       on_sleep=lambda: None)
+    panel._buttons["Play"].click()
+    assert rec == ["chase"]
+
+
 def test_feed_button_disabled_when_full(qapp):
     n = _needs()
     panel = StatsPanel(lambda: n, on_feed=lambda: None, on_play=lambda: None, on_sleep=lambda: None)

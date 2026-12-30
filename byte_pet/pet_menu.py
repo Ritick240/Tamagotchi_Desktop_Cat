@@ -378,6 +378,12 @@ class PetMenu(QWidget):
         self._goto(0)
         _popup_at(self, anchor)
 
+    def popup_play(self, anchor: QPoint) -> None:
+        """Open the flyout straight on its Play page (used by the stats panel's Play button)."""
+        self._rebuild()
+        self._goto(1)
+        _popup_at(self, anchor)
+
 
 @dataclass
 class DebugMenuHooks:

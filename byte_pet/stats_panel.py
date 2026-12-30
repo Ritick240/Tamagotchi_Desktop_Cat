@@ -117,6 +117,7 @@ class StatsPanel(QWidget):
         self._weather = weather_provider
         self._actions = {"Feed": on_feed, "Play": on_play, "Sleep": on_sleep}
         self._settings_action = settings_action
+        self._play_menu = None     # if set, the Play button opens the play flyout instead
 
         frame = QFrame(self)
         frame.setObjectName("panel")
@@ -275,12 +276,19 @@ class StatsPanel(QWidget):
     def set_settings_action(self, action: Callable[[], None]) -> None:
         self._settings_action = action
 
+    def set_play_menu_action(self, action: Callable[[], None]) -> None:
+        self._play_menu = action
+
     def _open_settings(self) -> None:
         self.hide()                      # the popup would close on focus-out anyway
         if self._settings_action is not None:
             self._settings_action()
 
     def _do(self, key: str) -> None:
+        if key == "Play" and self._play_menu is not None:   # open the play flyout, not chase
+            self.hide()
+            self._play_menu()
+            return
         action = self._actions.get(key)
         if action is not None:
             action()

@@ -170,6 +170,9 @@ class ByteApp(QObject):
             play_anim=self.surprises._debug_anim,
             stop_anim=lambda: self.surprises._debug_anim("idle")))
 
+        self.pet.panel.set_play_menu_action(
+            lambda: self._pet_menu.popup_play(self.window.frameGeometry().center()))
+
         self.window.menu_requested.disconnect(self.pet.show_menu)
         self.window.menu_requested.connect(self._pet_menu.popup)
         self.window.debug_menu_requested.disconnect(self.surprises.show_debug_menu)
