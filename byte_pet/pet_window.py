@@ -438,16 +438,7 @@ class PetWindow(QWidget):
             self._follow_surface(now)
             if body.mode == Mode.GROUNDED:
                 dx = self._out.direction * self._out.speed * dt
-                at_l, at_r = physics.walk(body, dx, self.half_width, self.world.bounds())
-                # Step onto a contiguous neighbouring monitor instead of turning at its edge.
-                if (at_r and self._out.direction > 0) or (at_l and self._out.direction < 0):
-                    nb = self.world.adjacent_ground(body.surface, self._out.direction)
-                    if nb is not None:
-                        body.surface = nb
-                        body.y = nb.y
-                        lo, hi = physics.feet_range(nb, self.half_width, self.world.bounds())
-                        body.x = min(max(body.x, lo), hi)
-                        at_l = at_r = False
+                at_l, at_r = self._walk_grounded(dx)
 
         self._sense_cursor(now)
         inputs = self._make_inputs(at_l, at_r)
@@ -471,6 +462,34 @@ class PetWindow(QWidget):
             self._apply_position()
         self._anim_ms += min(real_dt, 1.0) * 1000.0 * self._out.anim_speed
         self._update_frame(now)
+
+    def _walk_grounded(self, dx: float) -> tuple[bool, bool]:
+        """Move a grounded body by dx. On a screen ground, walk across contiguous same-height
+        monitors as one continuous floor (no sprite-width jump at the seam). Returns (at_l, at_r)."""
+        body = self.body
+        s = body.surface
+        bounds = self.world.bounds()
+        if s is None or s.hwnd is not None:          # window title bar: ride its own edges only
+            return physics.walk(body, dx, self.half_width, bounds)
+        lo_x, hi_x = self.world.ground_span(body.x, body.y)
+        span = Surface(lo_x, hi_x, s.y, None)
+        lo, hi = physics.feet_range(span, self.half_width, bounds)
+        body.x = min(max(body.x + dx, lo), hi)
+        body.surface = self.world.ground_below(body.x, s.y)   # the actual monitor under the feet
+        body.y = body.surface.y
+        at_l, at_r = body.x <= lo, body.x >= hi
+        # At the merged floor's outer edge, step onto a stepped-height neighbour (same-height ones
+        # are already part of the span) so the pet still crosses monitors at slightly different heights.
+        direction = self._out.direction
+        if (at_r and direction > 0) or (at_l and direction < 0):
+            nb = self.world.adjacent_ground(body.surface, direction)
+            if nb is not None:
+                body.surface = nb
+                body.y = nb.y
+                nlo, nhi = physics.feet_range(nb, self.half_width, bounds)
+                body.x = min(max(body.x, nlo), nhi)
+                at_l = at_r = False
+        return at_l, at_r
 
     def _make_inputs(self, at_l: bool, at_r: bool) -> BrainInputs:
         body, n = self.body, self.needs

@@ -116,6 +116,33 @@ def adjacent_ground(grounds: list[Surface], surface: Surface, direction: int,
     return best
 
 
+def ground_span(grounds: list[Surface], x: float, y: float,
+                max_gap: float = 2.0, max_step: float = 1.0) -> tuple[float, float]:
+    """Left/right of the run of contiguous, same-height screen grounds covering column `x`.
+
+    Abutting monitors at the same height form one continuous floor; merging them lets the pet
+    walk across the seam instead of jumping the sprite-width dead zone the per-screen half-width
+    margins would otherwise leave right at the boundary. `max_step` keeps the merge to grounds at
+    (essentially) the same y; stepped-height neighbours are left to `adjacent_ground`.
+    """
+    if not grounds:
+        return x, x
+    at = [g for g in grounds if g.left <= x < g.right and abs(g.y - y) <= max_step]
+    cur = min(at, key=lambda g: g.y) if at else min(
+        grounds, key=lambda g: min(abs(x - g.left), abs(x - g.right)))
+    left, right, cy = float(cur.left), float(cur.right), cur.y
+    same = [g for g in grounds if abs(g.y - cy) <= max_step]
+    changed = True
+    while changed:
+        changed = False
+        for g in same:
+            if g.left < left and g.right >= left - max_gap:      # abuts/overlaps on the left
+                left, changed = float(g.left), True
+            if g.right > right and g.left <= right + max_gap:    # abuts/overlaps on the right
+                right, changed = float(g.right), True
+    return left, right
+
+
 def subtract_intervals(lo: float, hi: float, cuts: list[tuple[float, float]]) -> list[tuple[float, float]]:
     """[lo, hi] minus the union of `cuts` (open intervals), as sorted closed pieces."""
     pieces = [(lo, hi)]
@@ -313,6 +340,10 @@ class World(QObject):
         if g is not None:
             return g
         return World.ground_of(QGuiApplication.primaryScreen()).as_surface()
+
+    def ground_span(self, x: float, y: float) -> tuple[float, float]:
+        """Left/right of the continuous floor (contiguous same-height monitor grounds) under `x`."""
+        return ground_span([gr.as_surface() for gr, _top in self._grounds], x, y)
 
     def adjacent_ground(self, surface: Surface, direction: int) -> Surface | None:
         """Screen ground to step onto past `surface`'s `direction` edge, or None (window tops excluded)."""

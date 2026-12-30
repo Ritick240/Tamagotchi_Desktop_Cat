@@ -6,6 +6,7 @@ from byte_pet.world import (
     adjacent_ground,
     ground_at,
     ground_for_work_area,
+    ground_span,
     window_y_for,
 )
 
@@ -74,5 +75,27 @@ def test_adjacent_ground_rejects_big_gap_or_height_step():
     assert adjacent_ground([LEFT, far], LEFT, direction=1) is None
     step = Surface(1920, 3840, 1080 + 200)          # contiguous but a 200 px drop
     assert adjacent_ground([LEFT, step], LEFT, direction=1) is None
+
+
+def test_ground_span_merges_contiguous_same_height_monitors():
+    # Two abutting monitors at the same height read as one continuous floor, from either column.
+    assert ground_span([LEFT, RIGHT], 100, 1080) == (0.0, 3840.0)
+    assert ground_span([LEFT, RIGHT], 2500, 1080) == (0.0, 3840.0)
+
+
+def test_ground_span_single_when_not_contiguous_or_different_height():
+    far = Surface(1960, 3880, 1080)                 # 40 px gap: own span only
+    assert ground_span([LEFT, far], 100, 1080) == (0.0, 1920.0)
+    step = Surface(1920, 3840, 1280)                # contiguous but a 200 px drop: not merged
+    assert ground_span([LEFT, step], 100, 1080) == (0.0, 1920.0)
+
+
+def test_ground_span_three_in_a_row():
+    third = Surface(3840, 5760, 1080)
+    assert ground_span([LEFT, RIGHT, third], 100, 1080) == (0.0, 5760.0)
+
+
+def test_ground_span_empty():
+    assert ground_span([], 100, 1080) == (100, 100)
 
 
