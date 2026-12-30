@@ -59,6 +59,46 @@ def test_reset_clears_the_session():
     assert p.step(POUNCE_RANGE_PX + 200, 0.0).anim == "run"   # back to chasing from scratch
 
 
+def _step_into_pounce(p):
+    """Advance a near, still toy until a pounce is airborne (mid-leap, not landed); return now."""
+    t = 0.0
+    while t < 100.0:
+        step = p.step(40.0, t)
+        if step.anim == "pounce" and not step.pounced:
+            return t
+        t += 0.05
+    raise AssertionError("never reached an airborne pounce")
+
+
+def test_far_toy_runs_across_without_pouncing():
+    p = ToyPlay()
+    step = p.step(40.0, 0.0, far=True)   # close in x, but the dot is on another monitor
+    assert step.anim == "run" and step.speed_factor > 1.0 and not step.pounced
+
+
+def test_far_mid_pounce_finishes_the_leap_instead_of_aborting():
+    p = ToyPlay()
+    t = _step_into_pounce(p)
+    # the pet's centre overshoots a nearby seam mid-leap, so far flips true for a frame: the leap
+    # must keep going (not snap to "run") and the landing/catch must still fire.
+    assert p.step(40.0, t + 0.05, far=True).anim == "pounce"
+    landed = any(p.step(40.0, t + i * 0.05, far=True).pounced for i in range(1, 60))
+    assert landed
+
+
+def test_far_preserves_progress_toward_the_next_catch():
+    p = ToyPlay()
+    t = 0.0
+    for _ in range(CATCH_EVERY - 1):     # land the misses that precede a scheduled catch
+        step, t = _run_to_next_pounce(p, t)
+        assert not step.caught
+        t += 0.05
+    p.step(40.0, t, far=True)            # dot flicks to another monitor for a frame
+    t += 0.05
+    step, t = _run_to_next_pounce(p, t)  # counter survived, so the next landing is still the catch
+    assert step.caught
+
+
 # -- yarn ball ---------------------------------------------------------------------------------
 class _Rng:
     """A random.Random stand-in with scripted .random() / .uniform() for deterministic tests."""
