@@ -179,6 +179,10 @@ class PetMenu(QWidget):
         page = self.stack.currentWidget()
         self.stack.setFixedHeight(page.sizeHint().height())
         self.adjustSize()
+        # Resizing a translucent popup with a drop-shadow effect leaves the new page's region
+        # unpainted until a mouse event dirties it; repaint the card now so it shows immediately.
+        self._card.update()
+        self.repaint()
 
     # -- pages ----------------------------------------------------------------------------
     def _rebuild(self) -> None:
