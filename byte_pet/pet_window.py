@@ -96,6 +96,7 @@ class PetWindow(QWidget):
         self.cursor_inputs: dict = {}      # cursor_near / cursor_linger, from CursorSense
         self.toy_kind = ""                 # "" none | "laser" | "yarn": how play chases the toy
         self.toy_x_getter = None           # callable() -> the toy's global x while playing
+        self._toy_far = True               # laser is on another screen: run across, don't pounce yet
         self.cursor = CursorSense()
         self._lbutton = (win32con.VK_RBUTTON if win32api.GetSystemMetrics(win32con.SM_SWAPBUTTON)
                          else win32con.VK_LBUTTON)
@@ -503,10 +504,20 @@ class PetWindow(QWidget):
         if self.brain.playing:   # only then do x / cursor matter (keeps inputs stable otherwise)
             target_x = self.toy_x_getter() if self.toy_x_getter else float(QCursor.pos().x())
             extra.update(x=round(body.x), cursor_x=target_x, toy=self.toy_kind)
-            if self.toy_kind == "laser":   # run across a monitor seam instead of pouncing across it
-                pet_screen = World.screen_at(round(body.x), round(body.y))
+            if self.toy_kind == "laser":
+                # The pet simply walks between screens and only pounces once settled on the dot's
+                # monitor. Hysteresis: it becomes "here" only after the whole sprite is on the dot's
+                # screen (no straddle-pounce), and stays "here" until its centre leaves that screen
+                # (no jitter when the dot sits right next to the seam).
+                vb = self.world.bounds()
                 toy_screen = World.screen_at(round(target_x), round(body.y))
-                extra["toy_far_screen"] = pet_screen is not toy_screen
+                if self._toy_far:
+                    le = World.screen_at(round(max(vb.left, body.x - self.half_width)), round(body.y))
+                    re = World.screen_at(round(min(vb.right - 1, body.x + self.half_width)), round(body.y))
+                    self._toy_far = not (le is toy_screen and re is toy_screen)
+                else:
+                    self._toy_far = World.screen_at(round(body.x), round(body.y)) is not toy_screen
+                extra["toy_far_screen"] = self._toy_far
         b = self.world.bounds()
         corner = RIGHT if body.x >= (b.left + b.right) / 2 else LEFT   # nearest screen corner
         return BrainInputs(at_left_edge=at_l, at_right_edge=at_r,
